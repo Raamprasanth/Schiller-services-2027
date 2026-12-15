@@ -38,12 +38,13 @@ mongoose.connect(process.env.MONGO_URI)
       process.exit(0);
     }
 
+    const hashed = await bcrypt.hash('admin@2027', 10);
     await Admin.create({
       name:     'Schiller Admin',
       email,
       adminId:  'ADMIN001',
-      password: 'admin123',
-      role:     'admin',
+      password: hashed,
+      role:     'superadmin',
       isActive: true,
     });
 
@@ -51,7 +52,7 @@ mongoose.connect(process.env.MONGO_URI)
     console.log('🎉 Admin created successfully!');
     console.log('─────────────────────────────────');
     console.log('  Email   : admin@schillerindia.com');
-    console.log('  Password: admin123');
+    console.log('  Password: admin@2027');
     console.log('  Admin ID: ADMIN001');
     console.log('─────────────────────────────────');
     console.log('');
