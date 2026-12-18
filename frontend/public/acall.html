@@ -248,9 +248,9 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
       <div class="ff"><label>Call Date *</label><input type="date" id="m-callDate"/></div>
       <div class="ff"><label>Division</label><input type="text" id="m-division" onchange="loadDivisionModels(this.value)"/></div>
       <div class="ff"><label>Region</label><select id="m-region" onchange="onRegionChange()"><option value="">Select Region-</option></select></div>
-      <div class="ff"><label>Branch</label><select id="m-branch"><option value="">Select Branch-</option></select></div>
+      <div class="ff"><label>Branch</label><select id="m-branch" onchange="onBranchChange()"><option value="">Select Branch-</option></select></div>
       <div class="ff"><label>SC Eng</label><input type="text" id="m-scEng"/></div>
-      <div class="ff"><label>Engineer</label><input type="text" id="m-engineer"/></div>
+      <div class="ff"><label>Engineer</label><input type="text" list="engineer-list" id="m-engineer" autocomplete="off" oninput="onEngineerInput()" onchange="onEngineerInput()"/><datalist id="engineer-list"></datalist></div>
       <div class="ff"><label>Customer</label><input type="text" id="m-customer"/></div>
       <div class="ff"><label>Supplier</label><select id="m-supplier" onchange="onSupplierChange()"><option value="">Select Supplier-</option></select></div>
       <div class="ff"><label>Model</label><select id="m-model"><option value="">Select Model-</option></select></div>
@@ -268,7 +268,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 <script>
 const API='';
 let allCalls=[], filtered=[];
-let BRANCH_OPTIONS=[], REGION_OPTIONS=[];
+let BRANCH_OPTIONS=[], REGION_OPTIONS=[], DB_ENGINEERS=[];
 (function init(){
   const role=(sessionStorage.getItem('schiller_role')||'').toLowerCase();
   if(role && role!=='admin' && role!=='superadmin'){window.location.href='login.html';return;}
@@ -276,6 +276,7 @@ let BRANCH_OPTIONS=[], REGION_OPTIONS=[];
   if(u.name){document.getElementById('admin-name').textContent=u.name;document.getElementById('admin-avatar').textContent=u.name.charAt(0).toUpperCase();}
   document.getElementById('topbar-date').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   loadBranchOptions();
+  loadEngineers();
   loadData();
 })();
 function getToken(){return sessionStorage.getItem('schiller_token')||'';}
@@ -384,7 +385,69 @@ function renderBranchOptions(selected=''){
   sel.innerHTML='<option value="">Select Branch-</option>'+options;
   if(selected) sel.value=selected;
 }
-function onRegionChange(){renderBranchOptions();}
+function onRegionChange(){renderBranchOptions();onBranchChange();}
+function branchMatch(b1,b2){
+  if(!b1||!b2) return false;
+  const s1=String(b1).toLowerCase().replace('shipl','').replace(/[^a-z0-9]/g,'');
+  const s2=String(b2).toLowerCase().replace('shipl','').replace(/[^a-z0-9]/g,'');
+  if(!s1||!s2) return false;
+  if(s1===s2||s1.includes(s2)||s2.includes(s1)) return true;
+  const aliases=[['banglore','bengaluru','bangalore'],['trivandrum','trivandram','thiruvananthapuram'],['hubili','hubli'],['villupurum','villupuram'],['chandigar','chandigarh'],['trichy','tiruchirappalli']];
+  for(const grp of aliases){if(grp.some(a=>s1.includes(a))&&grp.some(a=>s2.includes(a))) return true;}
+  return false;
+}
+async function loadEngineers(){
+  try{
+    const res=await fetch(`${API}/api/engineers?active=Yes`,{headers:authHeaders()});
+    handleUnauth(res);
+    const payload=await res.json();
+    if(!res.ok) throw new Error(payload.message||'HTTP '+res.status);
+    DB_ENGINEERS=Array.isArray(payload?.data)?payload.data:Array.isArray(payload)?payload:[];
+  }catch(e){
+    if(e.message==='Unauthorized') return;
+    DB_ENGINEERS=[];
+  }
+  populateEngineerDatalist(document.getElementById('m-branch')?.value||'');
+}
+function populateEngineerDatalist(branch=''){
+  const engList=document.getElementById('engineer-list');if(!engList)return;
+  const list=(DB_ENGINEERS||[]).filter(e=>!branch||branchMatch(e.branch||e.branchName,branch)).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  engList.innerHTML=list.map(e=>`<option value="${esc(e.name)}">${esc(e.branch||e.branchName||'')}</option>`).join('');
+}
+function onBranchChange(){populateEngineerDatalist(document.getElementById('m-branch')?.value||'');}
+function findEngineerByName(rawName){
+  const q=String(rawName||'').trim().toLowerCase();
+  if(!q||!DB_ENGINEERS.length) return null;
+  const curBranch=(document.getElementById('m-branch')?.value||'').trim();
+  const matches=DB_ENGINEERS.filter(e=>String(e.name||'').trim().toLowerCase()===q);
+  if(!matches.length) return null;
+  if(curBranch){const m=matches.find(e=>branchMatch(e.branch||e.branchName,curBranch));if(m)return m;}
+  return matches[0];
+}
+function resolveBranchAndRegionForEngineer(eng){
+  const rawBranch=String(eng?.branch||eng?.branchName||'').trim();
+  if(!rawBranch) return {branchName:'',regionName:''};
+  const matched=BRANCH_OPTIONS.find(b=>b.name.toLowerCase()===rawBranch.toLowerCase())||BRANCH_OPTIONS.find(b=>branchMatch(b.name,rawBranch));
+  if(matched) return {branchName:matched.name,regionName:matched.region||''};
+  const rawLower=rawBranch.toLowerCase();
+  const inferred=REGION_OPTIONS.find(r=>rawLower===r.toLowerCase()||rawLower.includes(r.toLowerCase())||r.toLowerCase().includes(rawLower))||'';
+  return {branchName:rawBranch,regionName:inferred};
+}
+async function onEngineerInput(){
+  if(!DB_ENGINEERS.length) await loadEngineers();
+  if(!BRANCH_OPTIONS.length) await loadBranchOptions();
+  const engEl=document.getElementById('m-engineer');if(!engEl)return;
+  const eng=findEngineerByName(engEl.value);if(!eng)return;
+  const {branchName,regionName}=resolveBranchAndRegionForEngineer(eng);
+  if(regionName) renderRegionOptions(regionName);
+  if(branchName) renderBranchOptions(branchName);
+  populateEngineerDatalist(branchName||'');
+  const divEl=document.getElementById('m-division');
+  if(divEl&&!divEl.value.trim()){
+    const engDivs=Array.isArray(eng.divisions)&&eng.divisions.length?eng.divisions.filter(Boolean):(eng.division?[eng.division]:[]);
+    if(engDivs.length===1){divEl.value=engDivs[0];await loadDivisionModels(engDivs[0]);}
+  }
+}
 async function loadData(){
   document.getElementById('call-tbody').innerHTML='<tr><td colspan="15" style="text-align:center;padding:40px;color:var(--muted);">Loading...</td></tr>';
   try{
@@ -445,7 +508,7 @@ function renderTable(){
     <td><span class="status-pill ${statusCls(d.status)}">${esc(d.status||'Open')}</span></td>
   </tr>`).join('');
 }
-function openAddModal(){['m-division','m-scEng','m-engineer','m-customer','m-callType','m-commType','m-duration','m-remarks'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';}); document.getElementById('m-supplier').innerHTML='<option value="">Select Supplier-</option>'; document.getElementById('m-model').innerHTML='<option value="">Select Model-</option>'; document.getElementById('m-callDate').value=new Date().toISOString().slice(0,10);renderRegionOptions();renderBranchOptions();document.getElementById('add-modal').classList.add('open');}
+function openAddModal(){['m-division','m-scEng','m-engineer','m-customer','m-callType','m-commType','m-duration','m-remarks'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';}); document.getElementById('m-supplier').innerHTML='<option value="">Select Supplier-</option>'; document.getElementById('m-model').innerHTML='<option value="">Select Model-</option>'; document.getElementById('m-callDate').value=new Date().toISOString().slice(0,10);renderRegionOptions();renderBranchOptions();if(!DB_ENGINEERS.length)loadEngineers();else populateEngineerDatalist('');document.getElementById('add-modal').classList.add('open');}
 function closeAddModal(){document.getElementById('add-modal').classList.remove('open');}
 async function saveAdminCall(){
   if(!document.getElementById('m-callDate').value){showToast('Call date is required.');return;}

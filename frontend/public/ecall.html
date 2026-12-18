@@ -349,7 +349,7 @@ table.call-table tbody tr:last-child td{border-bottom:none;}
         </div>
         <div class="ff">
           <label>Engineer <span class="req">*</span></label>
-          <input list="engineer-list" id="m-engineer" placeholder="Select or type Engineer-" autocomplete="off" required>
+          <input list="engineer-list" id="m-engineer" placeholder="Select or type Engineer-" autocomplete="off" required oninput="onEngineerInput()" onchange="onEngineerInput()">
           <datalist id="engineer-list"></datalist>
         </div>
         <div class="ff">
@@ -596,6 +596,7 @@ async function loadEngineers() {
     if(e.message === 'Unauthorized') return;
     DB_ENGINEERS = [];
   }
+  populateEngineerDatalist(document.getElementById('m-branch')?.value || '');
 }
 
 function getLocalDateStr(offsetDays = 0) {
@@ -815,22 +816,72 @@ function onRegionChange(selectedBranch = ''){
   onBranchChange();
 }
 
+function populateEngineerDatalist(branch = '') {
+  const engList = document.getElementById('engineer-list');
+  if(!engList) return;
+  const list = (DB_ENGINEERS || [])
+    .filter(e => !branch || branchMatch(e.branch || e.branchName, branch))
+    .slice()
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  engList.innerHTML = list.map(e => {
+    const bLabel = String(e.branch || e.branchName || '').trim();
+    return `<option value="${esc(e.name)}">${esc(bLabel)}</option>`;
+  }).join('');
+}
+
+function findEngineerByName(rawName) {
+  const query = String(rawName || '').trim().toLowerCase();
+  if(!query || !Array.isArray(DB_ENGINEERS) || !DB_ENGINEERS.length) return null;
+  const currentBranch = (document.getElementById('m-branch')?.value || '').trim();
+  const matches = DB_ENGINEERS.filter(e => String(e.name || '').trim().toLowerCase() === query);
+  if(!matches.length) return null;
+  if(currentBranch) {
+    const inBranch = matches.find(e => branchMatch(e.branch || e.branchName, currentBranch));
+    if(inBranch) return inBranch;
+  }
+  return matches[0];
+}
+
+function resolveBranchAndRegionForEngineer(eng) {
+  const rawBranch = String(eng?.branch || eng?.branchName || '').trim();
+  if(!rawBranch) return { branchName: '', regionName: '' };
+  const matchedBranch =
+    BRANCH_OPTIONS.find(b => b.name.toLowerCase() === rawBranch.toLowerCase()) ||
+    BRANCH_OPTIONS.find(b => branchMatch(b.name, rawBranch));
+  if(matchedBranch) {
+    return { branchName: matchedBranch.name, regionName: matchedBranch.region || '' };
+  }
+  const rawLower = rawBranch.toLowerCase();
+  const inferredRegion =
+    REGION_OPTIONS.find(r => rawLower === r.toLowerCase() || rawLower.includes(r.toLowerCase()) || r.toLowerCase().includes(rawLower)) || '';
+  return { branchName: rawBranch, regionName: inferredRegion };
+}
+
+async function onEngineerInput() {
+  if(!DB_ENGINEERS || DB_ENGINEERS.length === 0) {
+    await loadEngineers();
+  }
+  if(!BRANCH_OPTIONS || BRANCH_OPTIONS.length === 0) {
+    await loadBranchOptions();
+  }
+  const engSel = document.getElementById('m-engineer');
+  if(!engSel) return;
+  const eng = findEngineerByName(engSel.value);
+  if(!eng) return;
+
+  const { branchName, regionName } = resolveBranchAndRegionForEngineer(eng);
+  if(regionName) renderRegionOptions(regionName);
+  if(branchName) renderBranchOptions(branchName);
+  populateEngineerDatalist(branchName || '');
+}
+
 async function onBranchChange(selectedEngineer = '') {
   const branch = document.getElementById('m-branch').value;
   const engSel = document.getElementById('m-engineer');
-  const engList = document.getElementById('engineer-list');
-  if(!branch) {
-    if(engList) engList.innerHTML = '';
-    return;
-  }
-  
   if (!DB_ENGINEERS || DB_ENGINEERS.length === 0) {
     await loadEngineers();
   }
-
-  // Filter client-side using robust branchMatch logic
-  const engineers = DB_ENGINEERS.filter(e => branchMatch(e.branch || e.branchName, branch));
-  if(engList) engList.innerHTML = engineers.map(e => `<option value="${esc(e.name)}">${esc(e.name)}</option>`).join('');
+  populateEngineerDatalist(branch);
   if(selectedEngineer) engSel.value = selectedEngineer;
 }
 
@@ -982,10 +1033,10 @@ async function openAddModal(){
   applyCallDateLimits();
   document.getElementById('m-calldate').value = getLocalDateStr(0);
   document.getElementById('m-engineer').value = '';
-  const engList = document.getElementById('engineer-list');
-  if(engList) engList.innerHTML = '';
   renderRegionOptions();
   renderBranchOptions();
+  if(!DB_ENGINEERS || DB_ENGINEERS.length === 0) loadEngineers();
+  else populateEngineerDatalist('');
   await loadDivisionModels(div);
   clearModalMsg();
   document.getElementById('add-modal').classList.add('open');
