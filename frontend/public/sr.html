@@ -397,11 +397,35 @@ async function sendToScod(id, btn) {
             </div>
             <div class="ff">
               <label>From Location</label>
-              <input type="text" id="m-fromLocation"/>
+              <select id="m-fromLocation-select" onchange="onLocationSelect('from')">
+                <option value="">Select location...</option>
+                <option value="PY-SERV-V">PY-SERV-V</option>
+                <option value="SVC-PDY">SVC-PDY</option>
+                <option value="PY-RJ-SR-V">PY-RJ-SR-V</option>
+                <option value="PY-RW-SR-V">PY-RW-SR-V</option>
+                <option value="PY-TEST-V">PY-TEST-V</option>
+                <option value="PY-SCR-TRV">PY-SCR-TRV</option>
+                <option value="PY-DES-SRV">PY-DES-SRV</option>
+                <option value="PY-TRDG-V">PY-TRDG-V</option>
+                <option value="__manual__">Manual Enter...</option>
+              </select>
+              <input type="text" id="m-fromLocation" placeholder="Enter From Location manually..." style="display:none;margin-top:6px;"/>
             </div>
             <div class="ff">
               <label>To Location</label>
-              <input type="text" id="m-toLocation"/>
+              <select id="m-toLocation-select" onchange="onLocationSelect('to')">
+                <option value="">Select location...</option>
+                <option value="PY-SERV-V">PY-SERV-V</option>
+                <option value="SVC-PDY">SVC-PDY</option>
+                <option value="PY-RJ-SR-V">PY-RJ-SR-V</option>
+                <option value="PY-RW-SR-V">PY-RW-SR-V</option>
+                <option value="PY-TEST-V">PY-TEST-V</option>
+                <option value="PY-SCR-TRV">PY-SCR-TRV</option>
+                <option value="PY-DES-SRV">PY-DES-SRV</option>
+                <option value="PY-TRDG-V">PY-TRDG-V</option>
+                <option value="__manual__">Manual Enter...</option>
+              </select>
+              <input type="text" id="m-toLocation" placeholder="Enter To Location manually..." style="display:none;margin-top:6px;"/>
             </div>
             <div class="ff span4">
               <label>Remarks</label>
@@ -693,6 +717,51 @@ function renderPagination(pages){
 function getRange(c,t){ if(t<=7)return Array.from({length:t},(_,i)=>i+1); if(c<=4)return[1,2,3,4,5,' ',t]; if(c>=t-3)return[1,' ',t-4,t-3,t-2,t-1,t]; return[1,' ',c-1,c,c+1,' ',t]; }
 function goPage(p){ currentPage = p; renderTable(); }
 
+const LOCATION_OPTIONS = [
+  'PY-SERV-V',
+  'SVC-PDY',
+  'PY-RJ-SR-V',
+  'PY-RW-SR-V',
+  'PY-TEST-V',
+  'PY-SCR-TRV',
+  'PY-DES-SRV',
+  'PY-TRDG-V',
+];
+
+function onLocationSelect(kind){
+  const sel = document.getElementById(kind === 'from' ? 'm-fromLocation-select' : 'm-toLocation-select');
+  const inp = document.getElementById(kind === 'from' ? 'm-fromLocation' : 'm-toLocation');
+  if(!sel || !inp) return;
+  if(sel.value === '__manual__'){
+    if(LOCATION_OPTIONS.includes(inp.value)) inp.value = '';
+    inp.style.display = 'block';
+    inp.focus();
+  }else{
+    inp.value = sel.value;
+    inp.style.display = 'none';
+  }
+}
+
+function setLocationField(kind, val){
+  const sel = document.getElementById(kind === 'from' ? 'm-fromLocation-select' : 'm-toLocation-select');
+  const inp = document.getElementById(kind === 'from' ? 'm-fromLocation' : 'm-toLocation');
+  const clean = String(val || '').trim();
+  if(!sel || !inp) return;
+  if(!clean){
+    sel.value = '';
+    inp.value = '';
+    inp.style.display = 'none';
+  }else if(LOCATION_OPTIONS.includes(clean)){
+    sel.value = clean;
+    inp.value = clean;
+    inp.style.display = 'none';
+  }else{
+    sel.value = '__manual__';
+    inp.value = clean;
+    inp.style.display = 'block';
+  }
+}
+
 function openAddModal(){
   clearForm();
   document.getElementById('modal-title').innerHTML = '&#10133; Add SR';
@@ -715,8 +784,8 @@ function openEditModal(id){
   const items = d.items?.length ? d.items : [{ partNo: d.partNo, description: d.description, qty: d.qty, girNo: d.girNo }];
   items.forEach(item => addItemsRow(item.partNo, item.description, item.qty, item.girNo));
 
-  document.getElementById('m-fromLocation').value = d.fromLocation || '';
-  document.getElementById('m-toLocation').value = d.toLocation || '';
+  setLocationField('from', d.fromLocation);
+  setLocationField('to', d.toLocation);
   document.getElementById('m-remarks').value = d.remarks || '';
   document.getElementById('item-overlay').classList.add('open');
   document.querySelector('.modal-scroll').scrollTop = 0;
@@ -731,6 +800,8 @@ function clearForm(){
     const el = document.getElementById(id);
     if(el){ el.value = ''; el.classList.remove('err'); }
   });
+  setLocationField('from', '');
+  setLocationField('to', '');
   document.getElementById('m-items-tbody').innerHTML = '';
   addItemsRow();
   clearFormMsg();
