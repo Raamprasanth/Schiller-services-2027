@@ -1,5 +1,6 @@
 const express = require('express');
 const Csr = require('../models/Csr');
+const ScSr = require('../models/ScSr');
 const ScCsr = require('../models/ScCsr');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -53,26 +54,51 @@ router.get('/', async (req, res) => {
 
     const docs = await Csr.find(filter).sort({ closeDate: -1, createdAt: -1 }).lean();
     
-    // Fetch related ScCsr to fill in missing toNo and toRaisedDate for older entries
-    const girNos = docs.filter(d => !d.toNo).map(d => d.girNo).filter(Boolean);
-    if (girNos.length > 0) {
-      const scCsrs = await ScCsr.find({ girNo: { $in: girNos } }, 'girNo partNo toNo toRaisedDate').lean();
-      const scsrMap = scCsrs.reduce((acc, scsr) => {
-        if (scsr.girNo && scsr.partNo) acc[scsr.girNo + '_' + scsr.partNo] = scsr;
-        return acc;
-      }, {});
-      
+    // Fetch related ScCsr/ScSr to fill in missing toNo, toRaisedDate, and sparesReceivedDate
+    const needLookup = docs.filter(d => !d.toNo || !d.toRaisedDate || !d.sparesReceivedDate);
+    const srRefs = needLookup.map(d => d.srRef).filter(Boolean);
+    const girNos = needLookup.map(d => d.girNo).filter(Boolean);
+
+    if (srRefs.length > 0 || girNos.length > 0) {
+      const orConds = [];
+      if (srRefs.length) orConds.push({ srRef: { $in: srRefs } });
+      if (girNos.length) orConds.push({ girNo: { $in: girNos } });
+      const query = orConds.length === 1 ? orConds[0] : { $or: orConds };
+      const projection = 'srRef girNo partNo toNo toRaisedDate sparesReceivedDate';
+
+      const [scsrs, scCsrs] = await Promise.all([
+        ScSr.find(query, projection).lean(),
+        ScCsr.find(query, projection).lean(),
+      ]);
+
+      const bySrRef = {};
+      const byGirPart = {};
+      const byGir = {};
+      [...scsrs, ...scCsrs].forEach(item => {
+        if (item.srRef) bySrRef[String(item.srRef)] = item;
+        if (item.girNo && item.partNo) byGirPart[`${item.girNo}_${item.partNo}`] = item;
+        if (item.girNo) byGir[item.girNo] = item;
+      });
+
       for (const d of docs) {
-        if (!d.toNo && d.girNo && d.partNo) {
-          const related = scsrMap[d.girNo + '_' + d.partNo];
-          if (related) {
-            d.toNo = related.toNo || '';
-            d.toRaisedDate = related.toRaisedDate || null;
-          }
+        const related =
+          (d.srRef && bySrRef[String(d.srRef)]) ||
+          (d.girNo && d.partNo && byGirPart[`${d.girNo}_${d.partNo}`]) ||
+          (d.girNo && byGir[d.girNo]);
+        if (related) {
+          if (!d.toNo && related.toNo) d.toNo = related.toNo;
+          if (!d.toRaisedDate && related.toRaisedDate) d.toRaisedDate = related.toRaisedDate;
+          if (!d.sparesReceivedDate && related.sparesReceivedDate) d.sparesReceivedDate = related.sparesReceivedDate;
         }
       }
     }
-    
+
+    docs.forEach(d => {
+      const sparesDate = d.sparesReceivedDate || d.sparesRcdDate || null;
+      d.sparesReceivedDate = sparesDate;
+      d.sparesRcdDate = sparesDate;
+    });
+
     res.json(docs);
   } catch (err) {
     console.error('[GET /api/csr]', err);

@@ -612,7 +612,7 @@ function renderTable(){
         </td>
         <td>${esc(d.toNo || '-')}</td>
         <td>${fmtDate(d.toRaisedDate)}</td>
-        <td>${fmtDate(d.sparesRcdDate)}</td>
+        <td>${fmtDate(d.sparesRcdDate || d.sparesReceivedDate)}</td>
         <td>${esc(d.closedBy || d.updatedBy || '-')}</td>
         <td>${fmtDate(d.closeDate)}</td>
       </tr>`;
@@ -755,8 +755,8 @@ async function deleteItem(id){
 }
 
 function exportCSV(){
-  const headers = ['#','Part No','Description','Qty','GIR No','From Location','To Location','Remarks','To No','To Raised Date'];
-  const rows = filtered.map((d,i) => [i+1,d.partNo,d.description,d.qty,d.girNo,d.fromLocation,d.toLocation,d.remarks,d.toNo,fmtDate(d.toRaisedDate)]);
+  const headers = ['#','Part No','Description','Qty','GIR No','From Location','To Location','Remarks','To No','To Raised Date','Spares Rcd Date'];
+  const rows = filtered.map((d,i) => [i+1,d.partNo,d.description,d.qty,d.girNo,d.fromLocation,d.toLocation,d.remarks,d.toNo,fmtDate(d.toRaisedDate),fmtDate(d.sparesRcdDate || d.sparesReceivedDate)]);
   const csv = [headers,...rows].map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);

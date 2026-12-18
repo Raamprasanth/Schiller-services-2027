@@ -2,6 +2,7 @@ const express = require('express');
 const AdminSR = require('../models/AdminSR');
 const SR = require('../models/Sr');
 const Scsr = require('../models/ScSr');
+const ScCsr = require('../models/ScCsr');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -74,8 +75,12 @@ async function attachScsrDetails(docs) {
   const srIds = docs.map(d => String(d.srId || '')).filter(id => /^[0-9a-fA-F]{24}$/.test(id));
   if (!srIds.length) return docs;
 
-  const scsrs = await Scsr.find({ srRef: { $in: srIds } }, 'srRef toNo toRaisedDate').lean();
-  const scsrMap = scsrs.reduce((acc, scsr) => {
+  const projection = 'srRef toNo toRaisedDate sparesReceivedDate';
+  const [scsrs, scCsrs] = await Promise.all([
+    Scsr.find({ srRef: { $in: srIds } }, projection).lean(),
+    ScCsr.find({ srRef: { $in: srIds } }, projection).lean(),
+  ]);
+  const scsrMap = [...scsrs, ...scCsrs].reduce((acc, scsr) => {
     if (scsr.srRef) acc[String(scsr.srRef)] = scsr;
     return acc;
   }, {});
@@ -86,7 +91,9 @@ async function attachScsrDetails(docs) {
     return {
       ...doc,
       toNo: related.toNo,
-      toRaisedDate: related.toRaisedDate
+      toRaisedDate: related.toRaisedDate,
+      sparesReceivedDate: related.sparesReceivedDate || null,
+      sparesRcdDate: related.sparesReceivedDate || null,
     };
   });
 }

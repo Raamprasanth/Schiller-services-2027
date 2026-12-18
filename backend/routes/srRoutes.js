@@ -58,8 +58,8 @@ router.get('/', async (req, res) => {
     
     const girNos = docs.map(d => d.girNo).filter(Boolean);
     const [scsrs, scCsrs] = await Promise.all([
-      ScSr.find({ $or: [{ srRef: { $in: srIds } }, { girNo: { $in: girNos } }] }, 'srRef girNo partNo toNo toRaisedDate').lean(),
-      ScCsr.find({ $or: [{ srRef: { $in: srIds } }, { girNo: { $in: girNos } }] }, 'srRef girNo partNo toNo toRaisedDate').lean()
+      ScSr.find({ $or: [{ srRef: { $in: srIds } }, { girNo: { $in: girNos } }] }, 'srRef girNo partNo toNo toRaisedDate sparesReceivedDate').lean(),
+      ScCsr.find({ $or: [{ srRef: { $in: srIds } }, { girNo: { $in: girNos } }] }, 'srRef girNo partNo toNo toRaisedDate sparesReceivedDate').lean()
     ]);
     
     const combined = [...scsrs, ...scCsrs];
@@ -77,6 +77,8 @@ router.get('/', async (req, res) => {
       if (related) {
         d.toNo = related.toNo || '';
         d.toRaisedDate = related.toRaisedDate || null;
+        d.sparesReceivedDate = related.sparesReceivedDate || null;
+        d.sparesRcdDate = related.sparesReceivedDate || null;
       }
       return d;
     });
@@ -219,6 +221,7 @@ router.post('/:id/close', async (req, res) => {
       toNo: related?.toNo || '',
       toRaisedDate: related?.toRaisedDate || null,
       sparesReceivedDate: related?.sparesReceivedDate || null,
+      srRef: doc._id,
       createdBy: doc.createdBy,
       updatedBy: doc.updatedBy,
       closedBy: req.user?.name || req.user?.email || '',

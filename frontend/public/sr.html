@@ -355,9 +355,10 @@ async function sendToScod(id, btn) {
             <th onclick="sortBy('remarks')">Remarks <span class="si">&#8693;</span></th>
             <th onclick="sortBy('toNo')">TO No <span class="si">&#8693;</span></th>
             <th onclick="sortBy('toRaisedDate')">TO Raised Date <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('sparesRcdDate')">Spares Rcd Date <span class="si">&#8693;</span></th>
           </tr></thead>
           <tbody id="lt-tbody">
-            <tr class="loading-row"><td colspan="7"><span class="spin"></span>Loading from database</td></tr>
+            <tr class="loading-row"><td colspan="8"><span class="spin"></span>Loading from database</td></tr>
           </tbody>
         </table>
       </div>
@@ -681,7 +682,7 @@ function renderTable(){
   setText('count-chip', total + ' entr' + (total === 1 ? 'y' : 'ies'));
 
   if(!total){
-    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-st"><div class="ei">&#128230;</div><div class="et">${DATA.length ? 'No records match the current filters' : 'No ELT entries'}</div><div class="es">${DATA.length ? 'Try adjusting the filters.' : 'Click Add New to create the first ELT.'}</div></div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty-st"><div class="ei">&#128230;</div><div class="et">${DATA.length ? 'No records match the current filters' : 'No ELT entries'}</div><div class="es">${DATA.length ? 'Try adjusting the filters.' : 'Click Add New to create the first ELT.'}</div></div></td></tr>`;
   }else{
     tbody.innerHTML = slice.map((d,i)=>{
       const id = d._id || d.id;
@@ -695,6 +696,7 @@ function renderTable(){
         <td>${esc(d.remarks || '')}</td>
         <td>${esc(d.toNo || '-')}</td>
         <td>${fmtDate(d.toRaisedDate)}</td>
+        <td>${fmtDate(d.sparesRcdDate || d.sparesReceivedDate)}</td>
       </tr>`;
     }).join('');
   }
@@ -960,8 +962,8 @@ async function closeItem(id, btn) {
 }
 
 function exportCSV(){
-  const headers = ['#','Part No','Description','Qty','GIR No','From Location','To Location','Remarks','TO No','TO Raised Date'];
-  const rows = filtered.map((d,i) => [i+1,d.partNo,d.description,d.qty,d.girNo,d.fromLocation,d.toLocation,d.remarks,d.toNo,fmtDate(d.toRaisedDate)]);
+  const headers = ['#','Part No','Description','Qty','GIR No','From Location','To Location','Remarks','TO No','TO Raised Date','Spares Rcd Date'];
+  const rows = filtered.map((d,i) => [i+1,d.partNo,d.description,d.qty,d.girNo,d.fromLocation,d.toLocation,d.remarks,d.toNo,fmtDate(d.toRaisedDate),fmtDate(d.sparesRcdDate || d.sparesReceivedDate)]);
   const csv = [headers,...rows].map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);

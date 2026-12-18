@@ -1,6 +1,7 @@
 const express = require('express');
 const ScSr = require('../models/ScSr');
 const ScCsr = require('../models/ScCsr');
+const Csr = require('../models/Csr');
 const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -128,6 +129,21 @@ async function moveSrToClosed(doc, user) {
   });
 
   await ScSr.findByIdAndDelete(doc._id);
+
+  // Sync TO details and Spares Received Date to any already-closed employee CSR entry
+  const csrFilter = doc.srRef
+    ? { $or: [{ srRef: doc.srRef }, ...(doc.girNo && doc.partNo ? [{ girNo: doc.girNo, partNo: doc.partNo }] : [])] }
+    : (doc.girNo && doc.partNo ? { girNo: doc.girNo, partNo: doc.partNo } : null);
+  if (csrFilter) {
+    await Csr.updateMany(csrFilter, {
+      $set: {
+        toNo: doc.toNo || '',
+        toRaisedDate: doc.toRaisedDate || null,
+        sparesReceivedDate: doc.sparesReceivedDate || null,
+      },
+    });
+  }
+
   return csrDoc;
 }
 
