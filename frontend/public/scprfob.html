@@ -66,7 +66,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 
 /* -- STATS -- */
 .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}
-.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);transition:all 0.2s;position:relative;overflow:hidden;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);transition:all 0.2s;position:relative;overflow:hidden;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;cursor:pointer;}
 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:11px 11px 0 0;}
 .sc-blue::before{background:linear-gradient(90deg,#0068b5,#0ea5e9);}
 .sc-amber::before{background:linear-gradient(90deg,#b45309,#d97706);}
@@ -74,6 +74,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .sc-green::before{background:linear-gradient(90deg,#047857,#059669);}
 .sc-purple::before{background:linear-gradient(90deg,#5b21b6,#7c3aed);}
 .stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);}
+.stat-card.card-active{outline:2.5px solid var(--accent);outline-offset:2px;transform:translateY(-2px);box-shadow:var(--shadow-md);}
 .stat-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;grid-column:1;grid-row:1;}
 .si-blue{background:rgba(0,104,181,0.1);}
 .si-amber{background:rgba(180,83,0.1);}
@@ -568,19 +569,19 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
 
     <!-- STATS -->
     <div class="stats-row">
-      <div class="stat-card sc-blue">
+      <div class="stat-card sc-blue card-active" id="card-all" onclick="filterByCard('all')">
         <div class="stat-icon si-blue">&#128196;</div><div class="stat-label">Total Entries</div>
         <div class="stat-value" id="s-total">-</div><div class="stat-sub">TO/SO records</div>
       </div>
-      <div class="stat-card sc-purple">
+      <div class="stat-card sc-purple" id="card-below1" onclick="filterByCard('below1')">
         <div class="stat-icon si-purple">&#128221;</div><div class="stat-label">Below 1 Day</div>
         <div class="stat-value" id="s-prf">-</div><div class="stat-sub">Entries < 1 day</div>
       </div>
-      <div class="stat-card sc-amber">
+      <div class="stat-card sc-amber" id="card-oneTo3" onclick="filterByCard('oneTo3')">
         <div class="stat-icon si-amber">&#128230;</div><div class="stat-label">1 to 3 Days</div>
         <div class="stat-value" id="s-ob">-</div><div class="stat-sub">Entries 1 to 3 days</div>
       </div>
-      <div class="stat-card sc-green">
+      <div class="stat-card sc-green" id="card-greater3" onclick="filterByCard('greater3')">
         <div class="stat-icon si-green">&#9989;</div><div class="stat-label">Greater than 3 Days</div>
         <div class="stat-value" id="s-open">-</div><div class="stat-sub">Entries > 3 days</div>
       </div>
@@ -1068,6 +1069,18 @@ async function loadData(){
   }
 }
 
+function getEntryAgeBucket(d, now){
+  const dStr = d.receivedDate || d.entryDate || d.raisedDate || d.createdAt;
+  if(!dStr) return 'greater3';
+  const ed = new Date(dStr);
+  if(Number.isNaN(ed.getTime())) return 'greater3';
+  ed.setHours(0,0,0,0);
+  const diffDays = Math.floor((now - ed) / (1000 * 60 * 60 * 24));
+  if(diffDays < 1) return 'below1';
+  if(diffDays <= 3) return 'oneTo3';
+  return 'greater3';
+}
+
 function updateStats(){
   (document.getElementById('s-total')||{}).textContent = DATA.length;
   
@@ -1077,14 +1090,9 @@ function updateStats(){
   let below1 = 0, oneTo3 = 0, greater3 = 0;
   
   DATA.forEach(d => {
-    const dStr = d.receivedDate || d.entryDate || d.raisedDate || d.createdAt;
-    if(!dStr) { greater3++; return; }
-    const ed = new Date(dStr);
-    ed.setHours(0,0,0,0);
-    const diffDays = Math.floor((now - ed) / (1000 * 60 * 60 * 24));
-    
-    if (diffDays < 1) below1++;
-    else if (diffDays <= 3) oneTo3++;
+    const bucket = getEntryAgeBucket(d, now);
+    if (bucket === 'below1') below1++;
+    else if (bucket === 'oneTo3') oneTo3++;
     else greater3++;
   });
 
@@ -1094,10 +1102,29 @@ function updateStats(){
 }
 
 // -- FILTERS ---------------------------------------------------------------
+let _activeCardFilter = 'all';
+
+function setActiveCardUI(type){
+  document.querySelectorAll('.stats-row .stat-card').forEach(c => c.classList.remove('card-active'));
+  const cardId = { all: 'card-all', below1: 'card-below1', oneTo3: 'card-oneTo3', greater3: 'card-greater3' }[type];
+  const cardEl = cardId ? document.getElementById(cardId) : null;
+  if(cardEl) cardEl.classList.add('card-active');
+}
+
+function filterByCard(type){
+  _activeCardFilter = type || 'all';
+  setActiveCardUI(_activeCardFilter);
+  applyFilters();
+  const tableCard = document.querySelector('.table-card');
+  if(tableCard) window.scrollTo({ top: tableCard.offsetTop - 10, behavior: 'smooth' });
+}
+
 function clearFilters(){
   ['fl-from','fl-to','fl-division','tbl-search'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
+  _activeCardFilter = 'all';
+  setActiveCardUI('all');
   applyFilters();
 }
 
@@ -1106,13 +1133,18 @@ function applyFilters(){
   const from = document.getElementById('fl-from').value;
   const to   = document.getElementById('fl-to').value;
   const div  = document.getElementById('fl-division').value;
+  const now  = new Date();
+  now.setHours(0,0,0,0);
 
-  filtered = DATA.filter(d =>
-    (!q || ((d.refNo||'')+' '+(d.scEng||'')+' '+(d.eng||'')+' '+(d.model||'')+' '+(d.crmRefNo||'')+' '+(d.branch||'')).toLowerCase().includes(q)) &&
-    (!from || (d.receivedDate || d.entryDate || '') >= from) &&
-    (!to   || (d.receivedDate || d.entryDate || '') <= to) &&
-    (!div  || d.division === div)
-  );
+  filtered = DATA.filter(d => {
+    if(_activeCardFilter !== 'all' && getEntryAgeBucket(d, now) !== _activeCardFilter) return false;
+    return (
+      (!q || ((d.refNo||'')+' '+(d.scEng||'')+' '+(d.eng||'')+' '+(d.model||'')+' '+(d.crmRefNo||'')+' '+(d.branch||'')).toLowerCase().includes(q)) &&
+      (!from || (d.receivedDate || d.entryDate || '') >= from) &&
+      (!to   || (d.receivedDate || d.entryDate || '') <= to) &&
+      (!div  || d.division === div)
+    );
+  });
   sortArr(); currentPage = 1; renderTable();
 }
 
