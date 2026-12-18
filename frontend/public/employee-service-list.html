@@ -341,21 +341,6 @@ table.svc-table tbody tr:last-child td{border-bottom:none;}
         <label>To</label>
         <input type="date" class="filter-input" id="fl-to" style="width:140px;" onchange="applyFilters()"/>
         <button class="btn btn-outline btn-sm" onclick="clearDateFilter()">Clear</button>
-        <div class="filter-divider"></div>
-        <label>Status</label>
-        <select class="filter-select" id="fl-status" onchange="applyFilters()">
-          <option value="">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="in_progress">In Progress</option>
-          <option value="completed">Completed</option>
-          <option value="escalated">Escalated</option>
-        </select>
-        <label>Engineer</label>
-        <select class="filter-select" id="fl-eng" onchange="applyFilters()">
-          <option value="">All Engineers</option>
-        </select>
-        <label>Mine only</label>
-        <input type="checkbox" id="fl-mine" onchange="applyFilters()" style="accent-color:var(--green);width:15px;height:15px;cursor:pointer;"/>
         <div class="ml-auto" style="display:flex;gap:8px;">
           <button class="btn btn-success btn-sm" onclick="exportCSV()">&#128228; Export</button>
           <button class="btn btn-primary" onclick="showForm()">+ Add New Record</button>
@@ -900,6 +885,7 @@ function onBranchChange() {
 function populateEngFilterFromDB() {
   if (!DB_ENGINEERS.length) return;
   const sel = document.getElementById('fl-eng');
+  if (!sel) return;
   const existing = new Set(Array.from(sel.options).map(o => o.value).filter(Boolean));
   DB_ENGINEERS.forEach(e => {
     const name = e.name || e.engineerName || String(e);
@@ -1010,8 +996,9 @@ async function loadPage(page) {
 function loadServices() { return loadPage(1); }
 
 function populateEngFilter() {
-  const engs = [...new Set(services.flatMap(s=>[s.eng,s.scEng,s.raEng]).filter(Boolean))].sort();
   const sel  = document.getElementById('fl-eng');
+  if (!sel) return;
+  const engs = [...new Set(services.flatMap(s=>[s.eng,s.scEng,s.raEng]).filter(Boolean))].sort();
   const existing = new Set(Array.from(sel.options).map(o=>o.value).filter(Boolean));
   engs.forEach(e=>{ if(!existing.has(e)){ const o=document.createElement('option');o.value=e;o.textContent=e;sel.appendChild(o); } });
 }
