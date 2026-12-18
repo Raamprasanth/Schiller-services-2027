@@ -3311,11 +3311,11 @@
       if (cards.length < 4) return;
       cards[0].setAttribute('onclick', "filterByCard('all')"); cards[0].innerHTML = '<div class="stat-icon si-blue">&#128202;</div><div class="stat-label">Total OB Pending</div><div class="stat-value" id="stat-total">-</div><div class="stat-sub">Active records</div>';
       cards[1].className = 'stat-card sc-green';
-      cards[1].setAttribute('onclick', "filterByCard('normal')"); cards[1].innerHTML = '<div class="stat-icon si-green">&#9989;</div><div class="stat-label">Below 3 Days</div><div class="stat-value" id="stat-low">-</div><div class="stat-sub">Fresh pending entries</div>';
+      cards[1].setAttribute('onclick', "filterByCard('normal')"); cards[1].innerHTML = '<div class="stat-icon si-green">&#9989;</div><div class="stat-label">Normal (&lt;3 days)</div><div class="stat-value" id="stat-low">-</div><div class="stat-sub">Fresh pending entries</div>';
       cards[2].className = 'stat-card sc-amber';
-      cards[2].setAttribute('onclick', "filterByCard('warning')"); cards[2].innerHTML = '<div class="stat-icon si-amber">&#9888;</div><div class="stat-label">3 to 5 Days</div><div class="stat-value" id="stat-mid">-</div><div class="stat-sub">Needs follow-up</div>';
+      cards[2].setAttribute('onclick', "filterByCard('warning')"); cards[2].innerHTML = '<div class="stat-icon si-amber">&#9888;</div><div class="stat-label">Warning (3 - 5 days)</div><div class="stat-value" id="stat-mid">-</div><div class="stat-sub">Needs follow-up</div>';
       cards[3].className = 'stat-card sc-red';
-      cards[3].setAttribute('onclick', "filterByCard('critical')"); cards[3].innerHTML = '<div class="stat-icon si-red">&#128308;</div><div class="stat-label">Above 5 Days</div><div class="stat-value" id="stat-high">-</div><div class="stat-sub">Needs immediate action</div>';
+      cards[3].setAttribute('onclick', "filterByCard('critical')"); cards[3].innerHTML = '<div class="stat-icon si-red">&#128308;</div><div class="stat-label">Critical (&gt;5 days)</div><div class="stat-value" id="stat-high">-</div><div class="stat-sub">Needs immediate action</div>';
     }
     configureObStatCards();
 
