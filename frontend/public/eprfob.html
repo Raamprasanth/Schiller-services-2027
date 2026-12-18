@@ -1576,7 +1576,7 @@
       <div class="ep-section-title">Employee Update Section</div>
       <div class="ep-grid">
         <div class="form-group"><label>SC Engineer</label><input id="ep-scEng" placeholder="SC Engineer" class="locked" readonly /></div>
-        <div class="form-group"><label>GIR No</label><input id="ep-crmRefNo" placeholder="GIR No" /></div>
+        <div class="form-group"><label>GIR No <span style="color:var(--red);">*</span></label><input id="ep-crmRefNo" placeholder="GIR No" required /></div>
         <div class="form-group"><label>Part No</label><input id="ep-partType" placeholder="Part No" /></div>
         <div class="form-group"><label>Parts Description</label><input id="ep-partsDescription" placeholder="Description" /></div>
         <div class="form-group" style="grid-column:span 4;"><label>Remarks</label><textarea id="ep-remarks"
@@ -2280,6 +2280,8 @@
       setField('ep-scEng', row.scEng || u.name || sessionStorage.getItem('userName') || localStorage.getItem('userName') || '');
       setField('ep-crmRefNo', row.crmRefNo);
       setField('ep-remarks', row.remarks);
+      document.getElementById('ep-crmRefNo')?.classList.remove('err');
+      const msg = document.getElementById('ep-form-msg'); if (msg) { msg.className = 'form-msg'; msg.textContent = ''; }
       document.getElementById('employee-update-modal')?.classList.add('show');
     }
 
@@ -2305,6 +2307,20 @@
           values[id] = el.value.trim();
         }
       });
+
+      if (!values['ep-crmRefNo']) {
+        const girEl = document.getElementById('ep-crmRefNo');
+        if (girEl) {
+          girEl.classList.add('err');
+          girEl.focus();
+        }
+        if (msg) {
+          msg.className = 'form-msg err-msg';
+          msg.textContent = 'GIR No is required.';
+        }
+        showToast('GIR No is required.', 'err');
+        return;
+      }
 
       // Build a clean payload with only schema-valid fields (avoids Mongoose validation errors
       // caused by frontend alias fields like 'warranty', 'engineer', 'prfobRef', 'crmRef').
