@@ -50,7 +50,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .topbar-date{font-size:11.5px;color:var(--muted);margin-top:2px;}
 .topbar-actions{display:flex;align-items:center;gap:10px;}
 .content{flex:1;padding:20px 24px;overflow-y:auto;background:var(--bg);}
-.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px;}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px;}
 .stat-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:0 2px 10px rgba(0,80,120,0.05);position:relative;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;}
 .stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:14px 14px 0 0;}
 .sc-blue::after{background:linear-gradient(90deg,var(--accent),#0ea5e9);}
@@ -248,12 +248,6 @@ table.sale-table tbody tr:last-child td{border-bottom:none;}
         <div class="stat-value" id="s-total">&mdash;</div>
         <div class="stat-sub">Cleared records</div>
       </div>
-      <div class="stat-card sc-green">
-        <div class="stat-label">Ready</div>
-        <div class="stat-icon">&#10003;</div>
-        <div class="stat-value" id="s-ready">&mdash;</div>
-        <div class="stat-sub">Ready for dispatch</div>
-      </div>
       <div class="stat-card sc-amber">
         <div class="stat-label">Pending</div>
         <div class="stat-icon">&#9989;</div>
@@ -441,7 +435,7 @@ async function loadData(){
 function setLoading(){
   document.getElementById('sale-tbody').innerHTML =
     '<tr class="loading-row"><td colspan="14"><span class="spin"></span>Loading from database...</td></tr>';
-  ['s-total','s-ready','s-pending','s-month'].forEach(id => {
+  ['s-total','s-pending','s-month'].forEach(id => {
     const el = document.getElementById(id); if (el) el.textContent = '-';
   });
 }
@@ -449,7 +443,6 @@ function setLoading(){
 function updateStats(){
   const month = new Date().toISOString().slice(0, 7);
   (document.getElementById('s-total')||{}).textContent = SALE_DATA.length;
-  (document.getElementById('s-ready')||{}).textContent = SALE_DATA.filter(d => d.status === 'Ready').length;
   (document.getElementById('s-pending')||{}).textContent = SALE_DATA.filter(d => d.status === 'Pending').length;
   (document.getElementById('s-month')||{}).textContent = SALE_DATA.filter(d => String(d.entryDate || '').slice(0, 7) === month).length;
 }
