@@ -528,26 +528,6 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
         <input type="date" class="f-inp" id="fl-from" onchange="applyFilters()"/>
         <label>To Date</label>
         <input type="date" class="f-inp" id="fl-to" onchange="applyFilters()"/>
-        <div class="f-divider"></div>
-        <label>Division</label>
-        <select class="f-select" id="fl-division" onchange="applyFilters()">
-          <option value="">All Divisions</option>
-          <option>PATIENT MONITORS</option><option>MONITORS CON</option><option>SAG</option><option>VENTILATOR</option><option>VENT CON</option>
-          <option>DEFIBRILLATOR</option><option>ECG</option><option>SYRINGE PUMP</option>
-          <option>INFUSION PUMP</option><option>ULTRASOUND</option><option>ANAESTHESIA</option>
-          <option>RADIOLOGY</option><option>OTHER</option>
-        </select>
-        <label>Type</label>
-        <select class="f-select" id="fl-type" onchange="applyFilters()">
-          <option value="">All Types</option>
-          <option>PRF</option><option>OB</option>
-        </select>
-        <label>Warranty</label>
-        <select class="f-select" id="fl-warranty" onchange="applyFilters()">
-          <option value="">All</option>
-          <option>OW</option><option>LAMC</option><option>CAMC</option>
-          <option>EW</option><option>STOCK</option><option>IW</option>
-        </select>
         <button class="btn btn-outline btn-sm" onclick="clearFilters()" style="margin-left:auto;">&#10005; Clear</button>
       </div>
 
@@ -643,7 +623,7 @@ function updateStats(){
 
 // -- FILTERS ---------------------------------------------------------------
 function clearFilters(){
-  ['fl-from','fl-to','fl-division','fl-type','fl-warranty','tbl-search'].forEach(id=>{
+  ['fl-from','fl-to','tbl-search'].forEach(id=>{
     const el = document.getElementById(id); if(el) el.value = '';
   });
   applyFilters();
@@ -653,17 +633,11 @@ function applyFilters(){
   const q   = document.getElementById('tbl-search').value.toLowerCase();
   const from= document.getElementById('fl-from').value;
   const to  = document.getElementById('fl-to').value;
-  const div = document.getElementById('fl-division').value;
-  const typ = document.getElementById('fl-type').value;
-  const war = document.getElementById('fl-warranty').value;
 
   filtered = DATA.filter(d =>
     (!q   || ((d.refNo||'')+' '+(d.scEng||'')+' '+(d.eng||'')+' '+(d.model||'')+' '+(d.crmRefNo||'')+' '+(d.branch||'')+' '+(d.division||'')).toLowerCase().includes(q)) &&
     (!from || (d.entryDate||'') >= from) &&
-    (!to   || (d.entryDate||'') <= to) &&
-    (!div  || d.division === div) &&
-    (!typ  || d.type === typ) &&
-    (!war  || d.warrantyStatus === war)
+    (!to   || (d.entryDate||'') <= to)
   );
   sortArr(); currentPage = 1; renderTable();
 }
