@@ -324,7 +324,7 @@ async function sendToScod(id, btn) {
 
     <div class="table-card">
       <div class="table-top">
-        <div class="table-title">ELT Details <span class="count-chip" id="count-chip">0 entries</span></div>
+        <div class="table-title">Loan Return Items <span class="count-chip" id="count-chip">0 entries</span></div>
         <div class="toolbar-r">
           <div class="show-row">Show
             <select class="f-select" id="per-page" onchange="renderTable()">
@@ -337,14 +337,6 @@ async function sendToScod(id, btn) {
             <input type="text" id="tbl-search" placeholder="Search part no, description, GIR no" oninput="applyFilters()"/>
           </div>
         </div>
-      </div>
-
-      <div class="filter-strip">
-        <label>Division</label>
-        <select class="f-select" id="fl-division" onchange="applyFilters()">
-          <option value="">All Divisions</option>
-        </select>
-        <button class="btn btn-outline btn-sm" onclick="clearFilters()" style="margin-left:auto;">&#10005; Clear</button>
       </div>
 
       <div class="table-wrap">
