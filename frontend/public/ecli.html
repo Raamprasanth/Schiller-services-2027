@@ -322,7 +322,7 @@ async function sendToScod(id, btn) {
 
     <div class="table-card">
       <div class="table-top">
-        <div class="table-title">ELT Details <span class="count-chip" id="count-chip">0 entries</span></div>
+        <div class="table-title">Loan Return Items <span class="count-chip" id="count-chip">0 entries</span></div>
         <div class="toolbar-r">
           <div class="show-row">Show
             <select class="f-select" id="per-page" onchange="renderTable()">
@@ -342,12 +342,6 @@ async function sendToScod(id, btn) {
         <input type="date" class="f-inp" id="fl-from" onchange="applyFilters()"/>
         <label>To</label>
         <input type="date" class="f-inp" id="fl-to" onchange="applyFilters()"/>
-        <div class="f-divider"></div>
-        <label>Division</label>
-        <select class="f-select" id="fl-division" onchange="applyFilters()">
-          <option value="">All Divisions</option>
-        </select>
-        <button class="btn btn-outline btn-sm" onclick="clearFilters()" style="margin-left:auto;">&#10005; Clear</button>
       </div>
 
       <div class="table-wrap">
@@ -540,7 +534,7 @@ function updateStats(){
 }
 
 function clearFilters(){
-  ['fl-from','fl-to','fl-division','tbl-search'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  ['fl-from','fl-to','tbl-search'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
   applyFilters();
 }
 
@@ -548,12 +542,10 @@ function applyFilters(){
   const q = (document.getElementById('tbl-search')?.value || '').toLowerCase();
   const from = document.getElementById('fl-from')?.value || '';
   const to = document.getElementById('fl-to')?.value || '';
-  const division = document.getElementById('fl-division')?.value || '';
   filtered = DATA.filter(d =>
     (!q || ((d.partNo||'')+' '+(d.description||'')+' '+(d.girNo||'')+' '+(d.division||'')).toLowerCase().includes(q)) &&
     (!from || (d.date||'') >= from) &&
-    (!to || (d.date||'') <= to) &&
-    (!division || d.division === division)
+    (!to || (d.date||'') <= to)
   );
   sortArr();
   currentPage = 1;
