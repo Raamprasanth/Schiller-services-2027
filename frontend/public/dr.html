@@ -382,7 +382,8 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
       <span style="font-size:11.5px;color:var(--muted);" id="topbar-date"></span>
       <div style="width:1px;height:24px;background:var(--border);margin:0 5px;"></div>
       <label style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;">Spares Rcd Date</label>
-      <input type="date" class="f-inp" id="bulk-spares-date" onchange="toggleFilledInput(this);updateBulkFulfillBtn()" style="padding:5px 8px;font-size:11.5px;" max="">
+      <input type="date" class="f-inp" id="bulk-spares-date" onchange="toggleFilledInput(this);updateBulkActionBtns()" oninput="toggleFilledInput(this);updateBulkActionBtns()" style="padding:5px 8px;font-size:11.5px;" max="">
+      <button class="btn btn-primary btn-sm" id="bulk-apply-btn" onclick="applyBulkDate()" disabled>Apply Date</button>
       <button class="btn btn-success btn-sm" id="bulk-fulfill-btn" onclick="markFulfilledSelected()" disabled>&#10004; Fulfill Selected</button>
       <div style="width:1px;height:24px;background:var(--border);margin:0 5px;"></div>
       <button class="btn btn-primary btn-sm" onclick="exportCSV()">&#128228; Export</button>
@@ -420,7 +421,7 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
           <option value="">All Divisions</option>
         </select>
         <div class="f-divider"></div>
-        <input type="text" class="f-inp" id="fl-search" placeholder="Search DR..." onkeyup="applyFilters()" style="width: 200px; margin-left:auto;">
+        <input type="text" class="f-inp" id="fl-search" placeholder="Search DR..." oninput="debouncedApplyFilters()" style="width: 200px; margin-left:auto;">
         <button class="btn btn-outline btn-sm" onclick="clearFilters()">&#10005; Clear</button>
       </div>
       <div class="table-wrap">
@@ -496,7 +497,14 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
   const dstr = new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   const tbd = document.getElementById('topbar-date'); if(tbd) tbd.textContent = dstr;
   
-  const TODAY_ISO = new Date().toISOString().split('T')[0];
+  function getLocalIsoToday() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const TODAY_ISO = getLocalIsoToday();
   const bulkDate = document.getElementById('bulk-spares-date');
   if(bulkDate) {
     bulkDate.max = TODAY_ISO;
@@ -509,9 +517,51 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
   function hdrs(){ return {"Content-Type":"application/json", "Authorization":"Bearer "+(sessionStorage.getItem('schiller_token')||"")}; }
   function logout(){ sessionStorage.clear(); localStorage.clear(); window.location.href="login.html"; }
 
+  function showToast(message, type = 'ok') {
+    const wrap = document.getElementById('toast-wrap');
+    if (!wrap) return;
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.innerHTML = `<span class="td"></span>${esc(message)}`;
+    wrap.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+
   let records = [];
+  let recordById = new Map();
   let filtered = [];
   let currentPage = 1;
+  let searchDebounceTimer = null;
+
+  function indexRecord(r) {
+    r._entryDateStr = dateInputValue(r.entryDate);
+    r._reqDateDisplay = r.createdAt
+      ? new Date(r.createdAt).toLocaleDateString('en-IN')
+      : (r.entryDate ? new Date(r.entryDate).toLocaleDateString('en-IN') : '-');
+    r._searchText = [
+      r.frnNo,
+      r.partNo,
+      r.model,
+      r.description,
+      r.defGirNo,
+      r.unitStatus,
+      r.division
+    ].join(' ').toLowerCase();
+    return r;
+  }
+
+  function rebuildRecordIndex() {
+    recordById = new Map();
+    for (const r of records) {
+      indexRecord(r);
+      recordById.set(String(r._id), r);
+    }
+  }
+
+  function debouncedApplyFilters() {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => applyFilters(), 150);
+  }
 
   async function loadDivisions() {
     const sel = document.getElementById('fl-division');
@@ -532,35 +582,21 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
     applyFilters();
   }
 
-  function applyFilters() {
+  function applyFilters(preservePage = false) {
     const from = document.getElementById('fl-from')?.value || '';
     const to = document.getElementById('fl-to')?.value || '';
-    const division = document.getElementById('fl-division')?.value || '';
-    const search = document.getElementById('fl-search')?.value.toLowerCase() || '';
+    const division = (document.getElementById('fl-division')?.value || '').toLowerCase();
+    const search = (document.getElementById('fl-search')?.value || '').trim().toLowerCase();
     
     filtered = records.filter(d => {
-      const entryDateStr = d.entryDate ? new Date(d.entryDate).toISOString().split('T')[0] : '';
+      const entryDateStr = d._entryDateStr || '';
       if (from && entryDateStr < from) return false;
       if (to && entryDateStr > to) return false;
-      if (division && (d.division || '').toLowerCase() !== division.toLowerCase()) return false;
-      
-      if (search) {
-        const searchableText = [
-          d.frnNo,
-          d.partNo,
-          d.model,
-          d.description,
-          d.defGirNo,
-          d.unitStatus,
-          d.division
-        ].join(' ').toLowerCase();
-        
-        if (!searchableText.includes(search)) return false;
-      }
-      
+      if (division && (d.division || '').toLowerCase() !== division) return false;
+      if (search && !(d._searchText || '').includes(search)) return false;
       return true;
     });
-    currentPage = 1;
+    if (!preservePage) currentPage = 1;
     renderTable();
   }
 
@@ -569,7 +605,11 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
       const res = await fetch('/api/dr', { headers: hdrs() });
       if(res.status===401||res.status===403) return logout();
       const data = await res.json();
-      if(res.ok) { records = data; applyFilters(); }
+      if(res.ok) {
+        records = Array.isArray(data) ? data : [];
+        rebuildRecordIndex();
+        applyFilters(true);
+      }
     } catch(e) { console.error(e); }
   }
 
@@ -589,13 +629,20 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
 
     renderPagination(pages);
 
+    const selAll = document.getElementById('selectAll');
+    if (selAll) selAll.checked = false;
+
     const tb = document.getElementById('tb');
-    if(!total) { tb.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:30px;">No DR entries found.</td></tr>'; return; }
+    if(!total) {
+      tb.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:30px;">No DR entries found.</td></tr>';
+      updateBulkActionBtns();
+      return;
+    }
     
     tb.innerHTML = slice.map(r => `
       <tr>
-        <td style="text-align:center;"><input type="checkbox" class="dr-row-chk" value="${r._id}" onchange="updateBulkFulfillBtn()"></td>
-        <td>${r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN') : (r.entryDate ? new Date(r.entryDate).toLocaleDateString('en-IN') : '-')}</td>
+        <td style="text-align:center;"><input type="checkbox" class="dr-row-chk" value="${r._id}" onchange="onRowCheckboxChange()"></td>
+        <td>${esc(r._reqDateDisplay)}</td>
         <td>${esc(r.division || '-')}</td>
         <td><span style="font-weight:700;color:var(--accent);">${esc(r.frnNo)}</span></td>
         <td>${esc(r.partNo)}</td>
@@ -603,12 +650,12 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
         <td class="wrap-cell">${esc(r.description)}</td>
         <td class="wrap-cell">${esc(r.defGirNo || '-')}</td>
         <td>${esc(r.unitStatus || '-')}</td>
-        <td><input type="date" class="f-inp${r.sparesReceivedDate ? ' filled-red' : ''}" max="${TODAY_ISO}" value="${dateInputValue(r.sparesReceivedDate)}" onchange="toggleFilledInput(this);updateDateField('${r._id}','sparesReceivedDate',this.value)" style="width:130px; padding:4px; font-size:12px;"></td>
-        <td style="text-align:center;"><button class="btn btn-primary btn-sm" onclick="markFulfilled('${r._id}')">Fulfilled</button></td>
+        <td><input type="date" id="spares-date-${r._id}" class="f-inp${r.sparesReceivedDate ? ' filled-red' : ''}" max="${TODAY_ISO}" value="${dateInputValue(r.sparesReceivedDate)}" onchange="toggleFilledInput(this);updateDateField('${r._id}','sparesReceivedDate',this.value)" style="width:130px; padding:4px; font-size:12px;"></td>
+        <td style="text-align:center;"><button class="btn btn-primary btn-sm" onclick="markFulfilled('${r._id}', this)">Fulfilled</button></td>
       </tr>
     `).join('');
     
-    updateBulkFulfillBtn();
+    updateBulkActionBtns();
   }
 
   function renderPagination(pages){
@@ -627,31 +674,50 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
 
   function dateInputValue(val) {
     if (!val) return '';
+    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) return val.slice(0, 10);
     const d = new Date(val);
     return Number.isNaN(d.getTime()) ? '' : d.toISOString().split('T')[0];
   }
 
   async function updateDateField(id, field, value) {
+    if (value && value > TODAY_ISO) {
+      showToast('Spares Rcd Date cannot be a future date.', 'err');
+      const inp = document.getElementById('spares-date-' + id);
+      const rec = recordById.get(String(id));
+      if (inp) { inp.value = rec ? dateInputValue(rec[field]) : ''; toggleFilledInput(inp); }
+      return;
+    }
+    const rec = recordById.get(String(id));
+    const prevValue = rec ? rec[field] : null;
+    if (rec) rec[field] = value || null;
+    updateBulkActionBtns();
+
     try {
       const payload = {};
-      payload[field] = value;
+      payload[field] = value || null;
       const res = await fetch(`/api/dr/${id}`, {
         method: 'PUT',
         headers: hdrs(),
         body: JSON.stringify(payload)
       });
-      const data = await res.json().catch(()=>{});
+      const data = await res.json().catch(() => ({}));
       if(!res.ok) {
-        msg(data.message || 'Failed to update date', true);
-        loadData();
+        if (rec) rec[field] = prevValue;
+        const inp = document.getElementById('spares-date-' + id);
+        if (inp) { inp.value = dateInputValue(prevValue); toggleFilledInput(inp); }
+        updateBulkActionBtns();
+        showToast(data?.message || 'Failed to update date', 'err');
       } else {
-        const idx = records.findIndex(r => r._id === id);
-        if (idx !== -1) records[idx][field] = value;
-        msg('Date updated successfully');
+        if (rec && data && data[field] !== undefined) rec[field] = data[field];
+        updateBulkActionBtns();
+        showToast('Spares Rcd Date saved.', 'ok');
       }
     } catch(e) {
-      msg('Error updating date: ' + e.message, true);
-      loadData();
+      if (rec) rec[field] = prevValue;
+      const inp = document.getElementById('spares-date-' + id);
+      if (inp) { inp.value = dateInputValue(prevValue); toggleFilledInput(inp); }
+      updateBulkActionBtns();
+      showToast('Error updating date: ' + e.message, 'err');
     }
   }
 
@@ -728,52 +794,123 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
     } catch(e) { alert('Failed to delete'); }
   }
 
-  async function markFulfilled(id) {
-    try {
-      const r = records.find(x => x._id === id);
-      if(!r) return;
-      if(!r.sparesReceivedDate) {
-        return alert('Spares Received Date is mandatory before moving to Closed DR for FRN No: ' + (r.frnNo || '-'));
-      }
-      if(!confirm('Mark this DR as fulfilled and move to closed?')) return;
-      
-      const payload = { ...r };
-      delete payload._id;
-      delete payload.__v;
-      payload.closedDate = new Date();
+  async function markFulfilled(id, btn) {
+    const r = recordById.get(String(id));
+    if(!r) return;
+    const rowDateVal = document.getElementById('spares-date-' + id)?.value || '';
+    const effectiveDate = rowDateVal || dateInputValue(r.sparesReceivedDate);
+    if(!effectiveDate) {
+      return alert('Spares Received Date is mandatory before moving to Closed DR for FRN No: ' + (r.frnNo || '-'));
+    }
+    if(!confirm('Mark this DR as fulfilled and move to closed?')) return;
 
-      const res = await fetch('/api/cdr', { 
-        method: 'POST', 
-        headers: hdrs(), 
-        body: JSON.stringify(payload) 
+    const origText = btn ? btn.textContent : '';
+    if(btn) { btn.disabled = true; btn.textContent = 'Processing...'; }
+    try {
+      const res = await fetch(`/api/dr/${id}/fulfill`, {
+        method: 'POST',
+        headers: hdrs(),
+        body: JSON.stringify({ sparesReceivedDate: effectiveDate })
       });
-      if(!res.ok) throw new Error('Failed to move to closed DR');
-      
-      await fetch(`/api/dr/${id}`, { method: 'DELETE', headers: hdrs() });
-      loadData();
-    } catch(e) { alert(e.message); }
+      const data = await res.json().catch(() => ({}));
+      if(!res.ok) throw new Error(data?.message || 'Failed to move to closed DR');
+
+      records = records.filter(x => String(x._id) !== String(id));
+      recordById.delete(String(id));
+      applyFilters(true);
+      showToast('DR entry fulfilled and moved to Closed DR.', 'ok');
+    } catch(e) {
+      if(btn) { btn.disabled = false; btn.textContent = origText; }
+      alert(e.message);
+    }
+  }
+
+  function onRowCheckboxChange() {
+    const selAll = document.getElementById('selectAll');
+    const all = document.querySelectorAll('.dr-row-chk');
+    const checked = document.querySelectorAll('.dr-row-chk:checked');
+    if (selAll) selAll.checked = all.length > 0 && checked.length === all.length;
+    updateBulkActionBtns();
   }
 
   function toggleAll(el) {
     const chks = document.querySelectorAll('.dr-row-chk');
     chks.forEach(c => c.checked = el.checked);
-    updateBulkFulfillBtn();
+    updateBulkActionBtns();
   }
   
-  function updateBulkFulfillBtn() {
-    const btn = document.getElementById('bulk-fulfill-btn');
+  function updateBulkActionBtns() {
+    const fulfillBtn = document.getElementById('bulk-fulfill-btn');
+    const applyBtn = document.getElementById('bulk-apply-btn');
     const dateInput = document.getElementById('bulk-spares-date');
     const chks = document.querySelectorAll('.dr-row-chk:checked');
-    if(!btn || !dateInput) return;
-    if(chks.length > 0 && dateInput.value) {
-      btn.disabled = false;
-    } else if (chks.length > 0 && Array.from(chks).every(c => {
-      const r = records.find(x => x._id === c.value);
-      return r && r.sparesReceivedDate;
-    })) {
-      btn.disabled = false;
-    } else {
-      btn.disabled = true;
+    const hasSelected = chks.length > 0;
+    const hasBulkDate = Boolean(dateInput && dateInput.value);
+
+    if (applyBtn) {
+      applyBtn.disabled = !(hasSelected && hasBulkDate);
+    }
+    if (fulfillBtn) {
+      if (hasSelected && hasBulkDate) {
+        fulfillBtn.disabled = false;
+      } else if (hasSelected && Array.from(chks).every(c => {
+        const r = recordById.get(String(c.value));
+        const rowInp = document.getElementById('spares-date-' + c.value);
+        return (rowInp && rowInp.value) || (r && r.sparesReceivedDate);
+      })) {
+        fulfillBtn.disabled = false;
+      } else {
+        fulfillBtn.disabled = true;
+      }
+    }
+  }
+
+  function updateBulkFulfillBtn() {
+    updateBulkActionBtns();
+  }
+
+  async function applyBulkDate() {
+    const chks = document.querySelectorAll('.dr-row-chk:checked');
+    if (!chks.length) return alert('Please select at least one DR entry.');
+    const bulkDate = document.getElementById('bulk-spares-date')?.value || '';
+    if (!bulkDate) return alert('Please select Spares Rcd Date.');
+    if (bulkDate > TODAY_ISO) return alert('Spares Rcd Date cannot be a future date.');
+
+    const ids = Array.from(chks).map(c => c.value);
+    const btn = document.getElementById('bulk-apply-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Applying...'; }
+
+    try {
+      const res = await fetch('/api/dr/bulk-update', {
+        method: 'PUT',
+        headers: hdrs(),
+        body: JSON.stringify({ ids, sparesReceivedDate: bulkDate })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.message || 'Failed to update Spares Rcd Date');
+
+      if (Array.isArray(data)) {
+        data.forEach(updated => {
+          const rec = recordById.get(String(updated._id));
+          if (rec) {
+            rec.sparesReceivedDate = updated.sparesReceivedDate;
+          }
+          const inp = document.getElementById('spares-date-' + updated._id);
+          if (inp) {
+            inp.value = dateInputValue(updated.sparesReceivedDate);
+            toggleFilledInput(inp);
+          }
+        });
+      }
+
+      const bd = document.getElementById('bulk-spares-date');
+      if (bd) { bd.value = ''; toggleFilledInput(bd); }
+      showToast(`Applied Spares Rcd Date to ${ids.length} entr${ids.length === 1 ? 'y' : 'ies'}.`, 'ok');
+    } catch (e) {
+      alert('Failed to apply Spares Rcd Date: ' + e.message);
+    } finally {
+      if (btn) { btn.textContent = 'Apply Date'; }
+      updateBulkActionBtns();
     }
   }
 
@@ -781,24 +918,27 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
     const chks = document.querySelectorAll('.dr-row-chk:checked');
     if(!chks.length) return alert('Please select at least one DR entry to fulfill.');
     
-    const bulkDate = document.getElementById('bulk-spares-date')?.value;
+    const bulkDate = document.getElementById('bulk-spares-date')?.value || '';
+    if (bulkDate && bulkDate > TODAY_ISO) {
+      return alert('Spares Rcd Date cannot be a future date.');
+    }
     
     const selectedRecords = [];
     for(const chk of chks) {
-      const r = records.find(x => x._id === chk.value);
+      const r = recordById.get(String(chk.value));
       if(r) {
-        if(!bulkDate && !r.sparesReceivedDate) {
+        const rowDateVal = document.getElementById('spares-date-' + r._id)?.value || '';
+        if(!bulkDate && !rowDateVal && !r.sparesReceivedDate) {
           return alert('Spares Received Date is mandatory before moving to Closed DR for FRN No: ' + (r.frnNo || '-'));
         }
         selectedRecords.push(r);
       }
     }
+    if (!selectedRecords.length) return;
 
     if(!confirm(`Mark ${selectedRecords.length} selected DR(s) as fulfilled and move to closed?`)) return;
 
-    let successCount = 0;
     const btn = document.getElementById('bulk-fulfill-btn');
-    const originalText = btn ? btn.innerHTML : '';
     if(btn) { btn.disabled = true; btn.textContent = 'Processing...'; }
 
     try {
@@ -810,29 +950,38 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
           sparesReceivedDate: bulkDate || undefined
         })
       });
-      const data = await res.json().catch(() => {});
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.message || 'Server error');
-      successCount = data.fulfilledCount || 0;
+
+      const fulfilledIds = new Set(
+        (Array.isArray(data.fulfilledIds) && data.fulfilledIds.length
+          ? data.fulfilledIds
+          : selectedRecords.map(r => r._id)
+        ).map(String)
+      );
+      const successCount = data.fulfilledCount ?? fulfilledIds.size;
+
+      records = records.filter(r => !fulfilledIds.has(String(r._id)));
+      fulfilledIds.forEach(id => recordById.delete(id));
+
+      const selAll = document.getElementById('selectAll');
+      if(selAll) selAll.checked = false;
+      const bd = document.getElementById('bulk-spares-date');
+      if(bd) { bd.value = ''; toggleFilledInput(bd); }
+
+      applyFilters(true);
+      if (successCount < selectedRecords.length) {
+        alert(`Fulfilled ${successCount} out of ${selectedRecords.length} entries.`);
+      } else {
+        showToast(`Successfully fulfilled ${successCount} entr${successCount === 1 ? 'y' : 'ies'}!`, 'ok');
+      }
     } catch(e) {
       console.error('Bulk fulfill error:', e);
+      alert('Bulk fulfill failed: ' + e.message);
+    } finally {
+      if(btn) { btn.innerHTML = '&#10004; Fulfill Selected'; }
+      updateBulkActionBtns();
     }
-
-    
-    if(btn) { btn.disabled = false; btn.innerHTML = '&#10004; Fulfill Selected'; }
-    const selAll = document.getElementById('selectAll');
-    if(selAll) selAll.checked = false;
-    const bd = document.getElementById('bulk-spares-date');
-    if(bd) { bd.value = ''; toggleFilledInput(bd); }
-    
-    if (successCount < selectedRecords.length) {
-      alert(`Fulfilled ${successCount} out of ${selectedRecords.length} entries. Some failed.`);
-    } else {
-      msg(`Successfully fulfilled ${successCount} entries!`);
-    }
-    const fulfilledIds = selectedRecords.map(r => r._id);
-    records = records.filter(r => !fulfilledIds.includes(r._id));
-    applyFilters();
-    updateBulkFulfillBtn();
   }
 
   function exportCSV() {

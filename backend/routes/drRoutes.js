@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const Dr = require('../models/Dr');
 const { protect } = require('../middleware/authMiddleware');
@@ -54,20 +55,15 @@ router.get('/', protect, async (req, res) => {
     
     const docMap = new Map();
     if (sourceIds.length > 0) {
-      const empFrns = await EmpFRN.find({ _id: { $in: sourceIds } }).populate('division', 'name').lean();
+      const projection = 'model defMod defBrdModName defGir defGirNo defUnitGir unitSts unitStatus qty quantity division divisionName';
+      const [empFrns, services, estPendings] = await Promise.all([
+        EmpFRN.find({ _id: { $in: sourceIds } }).select(projection).populate('division', 'name').lean(),
+        Service.find({ _id: { $in: sourceIds } }).select(projection).populate('division', 'name').lean(),
+        EstimationPending.find({ _id: { $in: sourceIds } }).select(projection).lean()
+      ]);
       empFrns.forEach(d => docMap.set(String(d._id), d));
-      
-      const missingIds1 = sourceIds.filter(id => !docMap.has(id));
-      if (missingIds1.length > 0) {
-        const services = await Service.find({ _id: { $in: missingIds1 } }).populate('division', 'name').lean();
-        services.forEach(d => docMap.set(String(d._id), d));
-      }
-      
-      const missingIds2 = sourceIds.filter(id => !docMap.has(id));
-      if (missingIds2.length > 0) {
-        const estPendings = await EstimationPending.find({ _id: { $in: missingIds2 } }).lean();
-        estPendings.forEach(d => docMap.set(String(d._id), d));
-      }
+      services.forEach(d => { const k = String(d._id); if (!docMap.has(k)) docMap.set(k, d); });
+      estPendings.forEach(d => { const k = String(d._id); if (!docMap.has(k)) docMap.set(k, d); });
     }
     
     // Dynamically fetch 'mod brd name' for descriptions
@@ -81,7 +77,7 @@ router.get('/', protect, async (req, res) => {
         if (bName) r.description = bName;
         r.defGirNo = doc.defGir || doc.defGirNo || doc.defUnitGir || '';
         r.unitStatus = doc.unitSts || doc.unitStatus || '';
-        r.quantity = doc.qty || doc.quantity || '';
+        r.quantity = doc.qty || doc.quantity || r.quantity || 1;
         r.division = (doc.division && doc.division.name) ? doc.division.name : (doc.divisionName || '');
       }
     }
@@ -104,6 +100,123 @@ router.post('/', protect, async (req, res) => {
     res.status(201).json(savedRecord);
   } catch (error) {
     console.error('Error creating DR record:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// POST bulk fulfill DR entries (must be before /:id)
+router.post('/bulk-fulfill', protect, async (req, res) => {
+  try {
+    const { ids, sparesReceivedDate } = req.body;
+    if (!ids || !Array.isArray(ids) || !ids.length) {
+      return res.status(400).json({ message: 'ids array is required' });
+    }
+    const dateError = validateDatePayload({ sparesReceivedDate });
+    if (dateError) return res.status(400).json({ message: dateError });
+
+    const validIds = ids.filter(id => mongoose.Types.ObjectId.isValid(id));
+    if (!validIds.length) {
+      return res.status(400).json({ message: 'No valid ObjectIds provided' });
+    }
+
+    const records = await Dr.find({ _id: { $in: validIds } }).lean();
+    if (!records.length) {
+      return res.json({ success: true, fulfilledCount: 0, fulfilledIds: [] });
+    }
+
+    const missingDate = records.find(r => !sparesReceivedDate && !r.sparesReceivedDate);
+    if (missingDate) {
+      return res.status(400).json({
+        message: `Spares Received Date is mandatory before moving to Closed DR for FRN No: ${missingDate.frnNo || '-'}`
+      });
+    }
+
+    const closedDate = new Date();
+    const closedDocs = records.map(record => {
+      const payload = { ...record };
+      delete payload._id;
+      delete payload.__v;
+      payload.quantity = Number(payload.quantity) || 1;
+      payload.closedDate = closedDate;
+      payload.updatedAt = closedDate;
+      if (sparesReceivedDate) {
+        payload.sparesReceivedDate = sparesReceivedDate;
+      }
+      return payload;
+    });
+
+    await Cdr.insertMany(closedDocs, { ordered: false });
+    const fulfilledIds = records.map(r => r._id);
+    await Dr.deleteMany({ _id: { $in: fulfilledIds } });
+
+    res.json({ success: true, fulfilledCount: closedDocs.length, fulfilledIds });
+  } catch (error) {
+    console.error('Error bulk fulfilling DR records:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// PUT bulk update DR entries (must be before PUT /:id)
+router.put('/bulk-update', protect, async (req, res) => {
+  try {
+    const { ids, sparesReceivedDate } = req.body;
+    if (!ids || !Array.isArray(ids) || !ids.length) {
+      return res.status(400).json({ message: 'ids array is required' });
+    }
+    const dateError = validateDatePayload({ sparesReceivedDate });
+    if (dateError) return res.status(400).json({ message: dateError });
+
+    const validIds = ids.filter(id => mongoose.Types.ObjectId.isValid(id));
+    if (!validIds.length) {
+      return res.status(400).json({ message: 'No valid ObjectIds provided' });
+    }
+
+    const updateData = { updatedAt: new Date() };
+    if (sparesReceivedDate !== undefined) updateData.sparesReceivedDate = sparesReceivedDate || null;
+
+    await Dr.updateMany({ _id: { $in: validIds } }, { $set: updateData });
+    const results = await Dr.find({ _id: { $in: validIds } }).lean();
+
+    res.json(results);
+  } catch (error) {
+    console.error('Error bulk updating DR records:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// POST fulfill single DR entry
+router.post('/:id/fulfill', protect, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid DR record ID' });
+    }
+    const dateError = validateDatePayload(req.body || {});
+    if (dateError) return res.status(400).json({ message: dateError });
+
+    const record = await Dr.findById(req.params.id).lean();
+    if (!record) return res.status(404).json({ message: 'Record not found' });
+
+    const sparesDate = (req.body && req.body.sparesReceivedDate) || record.sparesReceivedDate;
+    if (!sparesDate) {
+      return res.status(400).json({
+        message: `Spares Received Date is mandatory before moving to Closed DR for FRN No: ${record.frnNo || '-'}`
+      });
+    }
+
+    const payload = { ...record };
+    delete payload._id;
+    delete payload.__v;
+    payload.quantity = Number(payload.quantity) || 1;
+    payload.sparesReceivedDate = sparesDate;
+    payload.closedDate = new Date();
+    payload.updatedAt = new Date();
+
+    const closedDoc = await Cdr.create(payload);
+    await Dr.findByIdAndDelete(req.params.id);
+
+    res.json({ success: true, closedId: closedDoc._id });
+  } catch (error) {
+    console.error('Error fulfilling DR record:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -135,70 +248,6 @@ router.delete('/:id', protect, async (req, res) => {
     res.json({ message: 'Record deleted successfully' });
   } catch (error) {
     console.error('Error deleting DR record:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// POST bulk fulfill DR entries
-router.post('/bulk-fulfill', protect, async (req, res) => {
-  try {
-    const { ids, sparesReceivedDate } = req.body;
-    if (!ids || !Array.isArray(ids) || !ids.length) {
-      return res.status(400).json({ message: 'ids array is required' });
-    }
-    const validIds = ids.filter(id => mongoose.Types.ObjectId.isValid(id));
-    if (!validIds.length) {
-      return res.status(400).json({ message: 'No valid ObjectIds provided' });
-    }
-
-    const records = await Dr.find({ _id: { $in: validIds } }).lean();
-    if (!records.length) {
-      return res.json({ success: true, fulfilledCount: 0 });
-    }
-
-    const closedDate = new Date();
-    const closedDocs = records.map(record => {
-      const payload = { ...record };
-      delete payload._id;
-      delete payload.__v;
-      payload.closedDate = closedDate;
-      if (sparesReceivedDate) {
-        payload.sparesReceivedDate = sparesReceivedDate;
-      }
-      return payload;
-    });
-
-    await Cdr.insertMany(closedDocs, { ordered: false });
-    await Dr.deleteMany({ _id: { $in: validIds } });
-
-    res.json({ success: true, fulfilledCount: closedDocs.length });
-  } catch (error) {
-    console.error('Error bulk fulfilling DR records:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// PUT bulk update DR entries
-router.put('/bulk-update', protect, async (req, res) => {
-  try {
-    const { ids, sparesReceivedDate } = req.body;
-    if (!ids || !Array.isArray(ids) || !ids.length) {
-      return res.status(400).json({ message: 'ids array is required' });
-    }
-    const validIds = ids.filter(id => mongoose.Types.ObjectId.isValid(id));
-    if (!validIds.length) {
-      return res.status(400).json({ message: 'No valid ObjectIds provided' });
-    }
-
-    const updateData = { updatedAt: new Date() };
-    if (sparesReceivedDate !== undefined) updateData.sparesReceivedDate = sparesReceivedDate;
-
-    await Dr.updateMany({ _id: { $in: validIds } }, { $set: updateData });
-    const results = await Dr.find({ _id: { $in: validIds } }).lean();
-
-    res.json(results);
-  } catch (error) {
-    console.error('Error bulk updating DR records:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
