@@ -58,7 +58,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .content{flex:1;padding:20px 24px;overflow-y:auto;}
 
 /* --- STATS --------------------------------------------------------------- */
-.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,280px));gap:10px;margin-bottom:14px;}
 .stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);transition:all 0.2s;position:relative;overflow:hidden;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;}
 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:11px 11px 0 0;}
 .sc-blue::before{background:linear-gradient(90deg,#0068b5,#0ea5e9);}
@@ -336,24 +336,6 @@ table.call-table tbody tr:last-child td{border-bottom:none;}
         <div class="stat-value" id="s-total">-</div>
         <div class="stat-sub">All time closed calls</div>
       </div>
-      <div class="stat-card sc-blue">
-        <div class="stat-icon si-blue">&#128202;</div>
-        <div class="stat-label">Closed This Month</div>
-        <div class="stat-value" id="s-month">-</div>
-        <div class="stat-sub">Current month records</div>
-      </div>
-      <div class="stat-card sc-amber">
-        <div class="stat-icon si-amber">&#9888;</div>
-        <div class="stat-label">Unique Suppliers</div>
-        <div class="stat-value" id="s-customers">-</div>
-        <div class="stat-sub">Distinct supplier accounts</div>
-      </div>
-      <div class="stat-card sc-purple">
-        <div class="stat-icon">&#128202;</div>
-        <div class="stat-label">Avg Closure (days)</div>
-        <div class="stat-value" id="s-avg">-</div>
-        <div class="stat-sub">Average call turnaround</div>
-      </div>
     </div>
 
     <!-- Date Filter -->
@@ -476,25 +458,6 @@ async function loadData(){
 // -- STATS -----------------------------------------------------------------
 function updateStats(){
   (document.getElementById('s-total')||{}).textContent = CALL_DATA.length;
-  const now = new Date();
-  const thisMonth = CALL_DATA.filter(d => {
-    if (!d.closeDate) return false;
-    const cd = new Date(d.closeDate);
-    return cd.getMonth() === now.getMonth() && cd.getFullYear() === now.getFullYear();
-  });
-  (document.getElementById('s-month')||{}).textContent = thisMonth.length;
-  const uniqueCustomers = new Set(CALL_DATA.map(d => (d.customer || '').trim().toLowerCase()).filter(Boolean));
-  (document.getElementById('s-customers')||{}).textContent = uniqueCustomers.size;
-  const withDays = CALL_DATA.filter(d => d.callDate && d.closeDate);
-  if (withDays.length) {
-    const totalDays = withDays.reduce((s, d) => {
-      const diff = (new Date(d.closeDate) - new Date(d.callDate)) / 86400000;
-      return s + Math.max(0, diff);
-    }, 0);
-    (document.getElementById('s-avg')||{}).textContent = Math.round(totalDays / withDays.length);
-  } else {
-    (document.getElementById('s-avg')||{}).textContent = '-';
-  }
 }
 
 // -- FILTERS ---------------------------------------------------------------
@@ -668,7 +631,7 @@ function gp(p){ currentPage = p; renderTable(); }
 function setLoading(){
   document.getElementById('call-tbody').innerHTML =
     '<tr class="loading-row"><td colspan="13"><span class="spin"></span>Loading from database...</td></tr>';
-  ['s-total','s-month','s-customers','s-avg'].forEach(id => {
+  ['s-total'].forEach(id => {
     const el = document.getElementById(id); if (el) el.textContent = '-';
   });
 }
