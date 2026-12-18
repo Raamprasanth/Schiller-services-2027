@@ -345,14 +345,6 @@ async function sendToScod(id, btn) {
         </div>
       </div>
 
-      <div class="filter-strip">
-        <label>Division</label>
-        <select class="f-select" id="fl-division" onchange="applyFilters()">
-          <option value="">All Divisions</option>
-        </select>
-        <button class="btn btn-outline btn-sm" onclick="clearFilters()" style="margin-left:auto;">&#10005; Clear</button>
-      </div>
-
       <div class="table-wrap">
         <table class="frn-table">
           <thead><tr>
@@ -602,7 +594,7 @@ function updateStats(){
 }
 
 function clearFilters(){
-  ['fl-from','fl-to','fl-division','tbl-search'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  ['fl-from','fl-to','tbl-search'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
   applyFilters();
 }
 
@@ -610,12 +602,10 @@ function applyFilters(){
   const q = (document.getElementById('tbl-search')?.value || '').toLowerCase();
   const from = document.getElementById('fl-from')?.value || '';
   const to = document.getElementById('fl-to')?.value || '';
-  const division = document.getElementById('fl-division')?.value || '';
   filtered = DATA.filter(d =>
     (!q || ((d.partNo||'')+' '+(d.description||'')+' '+(d.revalue||'')+' '+(d.girNo||'')+' '+(d.division||'')).toLowerCase().includes(q)) &&
     (!from || (d.date||'') >= from) &&
-    (!to || (d.date||'') <= to) &&
-    (!division || d.division === division)
+    (!to || (d.date||'') <= to)
   );
   sortArr();
   currentPage = 1;
@@ -673,7 +663,6 @@ function renderTable(){
       const id = d._id || d.id;
       return `<tr>
         <td>
-          <button class="btn-xs btn-outline" onclick="openEditModal('${id}')" title="Update">&#9999;</button>
           <button class="btn-xs btn-success" onclick="closeItem('${id}', this)" title="Close">&#10003;</button>
         </td>
         ${renderItemsBoxCell(d)}
