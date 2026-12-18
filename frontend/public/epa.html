@@ -61,15 +61,19 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .breadcrumb .sep{color:var(--border2);}
 .topbar-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--text);}
 .content{flex:1;padding:22px 28px;overflow-y:auto;background:var(--bg);}
-.stats-row{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:20px;}
-.stat-card{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:15px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+@media(max-width:900px){.stats-row{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:520px){.stats-row{grid-template-columns:1fr;}}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:15px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;cursor:pointer;}
 .stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);}
+.stat-card.card-active{outline:2.5px solid var(--accent);outline-offset:2px;transform:translateY(-2px);box-shadow:var(--shadow-md);}
 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:13px 13px 0 0;}
 .sc-blue::before{background:linear-gradient(90deg,#0068b5,#2185d0);}
 .sc-amber::before{background:linear-gradient(90deg,#b45309,#d97706);}
 .sc-green::before{background:linear-gradient(90deg,#059669,#10b981);}
+.sc-red::before{background:linear-gradient(90deg,#b91c1c,#dc2626);}
 .stat-ico{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;margin-bottom:9px;}
-.si-blue{background:rgba(0,104,181,0.1);}.si-amber{background:rgba(180,83,9,0.1);}.si-green{background:rgba(5,150,105,0.1);}
+.si-blue{background:rgba(0,104,181,0.1);}.si-amber{background:rgba(180,83,9,0.1);}.si-green{background:rgba(5,150,105,0.1);}.si-red{background:rgba(185,28,28,0.1);}
 .stat-lbl{font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;}
 .stat-val{font-family:'Syne',sans-serif;font-size:26px;font-weight:700;color:var(--text);line-height:1;}
 .stat-sub{font-size:10px;color:var(--muted);margin-top:3px;}
@@ -345,7 +349,30 @@ table.call-table tbody tr:last-child td{border-bottom:none;}
 
     <!-- STATS -->
     <div class="stats-row">
-      <div class="stat-card sc-blue"><div class="stat-ico si-blue">&#128202;</div><div class="stat-lbl">Total Activities</div><div class="stat-val" id="s-total">-</div><div class="stat-sub">All registered items</div></div>
+      <div class="stat-card sc-blue card-active" id="card-all" onclick="filterByCard('all')">
+        <div class="stat-ico si-blue">&#128202;</div>
+        <div class="stat-lbl">Total Activities</div>
+        <div class="stat-val" id="s-total">-</div>
+        <div class="stat-sub">All registered items</div>
+      </div>
+      <div class="stat-card sc-green" id="card-lt5" onclick="filterByCard('lt5')">
+        <div class="stat-ico si-green">&#9989;</div>
+        <div class="stat-lbl">Below 5 Days (&lt;5d)</div>
+        <div class="stat-val" id="s-lt5">-</div>
+        <div class="stat-sub">Fresh pending (&lt; 5 days)</div>
+      </div>
+      <div class="stat-card sc-amber" id="card-gt10" onclick="filterByCard('gt10')">
+        <div class="stat-ico si-amber">&#9888;</div>
+        <div class="stat-lbl">&gt; 10 Days (11-30d)</div>
+        <div class="stat-val" id="s-gt10">-</div>
+        <div class="stat-sub">More than 10 days</div>
+      </div>
+      <div class="stat-card sc-red" id="card-1m" onclick="filterByCard('1m')">
+        <div class="stat-ico si-red">&#128308;</div>
+        <div class="stat-lbl">1 Month+ (&gt;30d)</div>
+        <div class="stat-val" id="s-1m">-</div>
+        <div class="stat-sub">Pending over 1 month</div>
+      </div>
     </div>
 
     <!-- TABLE -->
@@ -473,14 +500,59 @@ function setError(msg){
   document.getElementById('call-tbody').innerHTML = `<tr><td colspan="11" style="text-align:center;padding:30px;color:var(--red);font-weight:600;">&#9888; ${esc(msg)}</td></tr>`;
 }
 
+function getActivityAgeDays(d, now){
+  const dStr = d.initiatedDate || d.createdAt;
+  if(!dStr) return null;
+  const dt = new Date(dStr);
+  if(Number.isNaN(dt.getTime())) return null;
+  dt.setHours(0,0,0,0);
+  return Math.floor((now - dt) / (1000 * 60 * 60 * 24));
+}
+
+function getActivityAgeBucket(d, now){
+  const diffDays = getActivityAgeDays(d, now);
+  if(diffDays === null) return 'other';
+  if(diffDays < 5) return 'lt5';
+  if(diffDays > 10 && diffDays <= 30) return 'gt10';
+  if(diffDays > 30) return '1m';
+  return 'other';
+}
+
 function updateStats(){
+  const now = new Date();
+  now.setHours(0,0,0,0);
+  let lt5 = 0, gt10 = 0, oneMonth = 0;
+  ACTIVITY_DATA.forEach(d => {
+    const bucket = getActivityAgeBucket(d, now);
+    if(bucket === 'lt5') lt5++;
+    else if(bucket === 'gt10') gt10++;
+    else if(bucket === '1m') oneMonth++;
+  });
   (document.getElementById('s-total')||{}).textContent = ACTIVITY_DATA.length;
+  (document.getElementById('s-lt5')||{}).textContent = lt5;
+  (document.getElementById('s-gt10')||{}).textContent = gt10;
+  (document.getElementById('s-1m')||{}).textContent = oneMonth;
 }
 
 /* -- FILTERS -- */
+let _activeCardFilter = 'all';
+function filterByCard(type){
+  _activeCardFilter = type || 'all';
+  document.querySelectorAll('.stats-row .stat-card').forEach(c => c.classList.remove('card-active'));
+  const cardId = { all: 'card-all', lt5: 'card-lt5', gt10: 'card-gt10', '1m': 'card-1m' }[_activeCardFilter];
+  const el = cardId ? document.getElementById(cardId) : null;
+  if(el) el.classList.add('card-active');
+  applyFilters();
+  const tableCard = document.querySelector('.table-card');
+  if(tableCard) window.scrollTo({ top: tableCard.offsetTop - 10, behavior: 'smooth' });
+}
+
 function applyFilters(){
   const q = (document.getElementById('tbl-search')||{value:''}).value.toLowerCase();
+  const now = new Date();
+  now.setHours(0,0,0,0);
   filtered = ACTIVITY_DATA.filter(d => {
+    if(_activeCardFilter !== 'all' && getActivityAgeBucket(d, now) !== _activeCardFilter) return false;
     return !q || Object.values(d).some(v => String(v||'').toLowerCase().includes(q));
   });
   sortArr(); 
