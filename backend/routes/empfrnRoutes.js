@@ -8,6 +8,8 @@ const Scrap = require('../models/Scrap');
 const Service      = require('../models/Service');
 const Todr         = require('../models/Todr');
 const Dr           = require('../models/Dr');
+const Cdr          = require('../models/Cdr');
+const EscalationQueue = require('../models/EscalationQueue');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 const {
   buildFrnEscalationRow,
@@ -263,6 +265,67 @@ async function attachBsconFallback(docs) {
   });
 }
 
+async function attachDrQueueFallback(docs) {
+  if (!Array.isArray(docs) || !docs.length) return docs;
+
+  const missingIds = docs
+    .filter(d => !d.srEscalationQueuedAt && !(d.serviceId && d.serviceId.srEscalationQueuedAt))
+    .map(d => String(d._id || ''))
+    .filter(Boolean);
+
+  if (!missingIds.length) return docs;
+
+  try {
+    const [drDocs, cdrDocs, eqDocs] = await Promise.all([
+      Dr.find({ sourceModule: 'pending_frn', sourceId: { $in: missingIds } })
+        .select('sourceId createdAt entryDate queuedBy')
+        .lean(),
+      Cdr.find({ sourceModule: 'pending_frn', sourceId: { $in: missingIds } })
+        .select('sourceId createdAt entryDate queuedBy')
+        .lean(),
+      EscalationQueue.find({ module: 'sr_frn', sourceId: { $in: missingIds } })
+        .select('sourceId queuedAt queuedBy')
+        .lean(),
+    ]);
+
+    const fallbackMap = new Map();
+    [...drDocs, ...cdrDocs].forEach(r => {
+      const key = String(r.sourceId || '');
+      if (key && !fallbackMap.has(key)) {
+        fallbackMap.set(key, {
+          at: r.createdAt || r.entryDate || new Date(),
+          by: r.queuedBy || '',
+        });
+      }
+    });
+    eqDocs.forEach(r => {
+      const key = String(r.sourceId || '');
+      if (key && !fallbackMap.has(key)) {
+        fallbackMap.set(key, {
+          at: r.queuedAt || new Date(),
+          by: r.queuedBy || '',
+        });
+      }
+    });
+
+    if (!fallbackMap.size) return docs;
+
+    return docs.map(d => {
+      if (d.srEscalationQueuedAt) return d;
+      const hit = fallbackMap.get(String(d._id || ''));
+      if (!hit) return d;
+      return {
+        ...d,
+        srEscalationQueuedAt: hit.at,
+        srEscalationQueuedBy: d.srEscalationQueuedBy || hit.by || '',
+      };
+    });
+  } catch (err) {
+    console.error('[attachDrQueueFallback]', err.message);
+    return docs;
+  }
+}
+
 // ─────────────────────────────────────────────────────────
 // GET  /api/emp/frn
 // Admin: all pending EmpFRN records with filters
@@ -329,7 +392,8 @@ router.get('/', protect, adminOnly, async (req, res) => {
       toEscalationQueuedBy: d.toEscalationQueuedBy || (d.serviceId ? d.serviceId.toEscalationQueuedBy : '') || '',
       pdays: Math.floor((now - new Date(d.rcvdDate || d.entryDate || d.createdAt).getTime()) / 86400000),
     }));
-    res.json(result);
+    const resultWithDr = await attachDrQueueFallback(result);
+    res.json(resultWithDr);
   } catch (err) {
     console.error('[GET /api/emp/frn]', err);
     res.status(500).json({ message: 'Server error', error: err.message });
@@ -509,7 +573,8 @@ router.get('/employee', protect, async (req, res) => {
     }));
 
     const enrichedResult = await enrichFRNComponents(result);
-    res.json(enrichedResult);
+    const resultWithDr = await attachDrQueueFallback(enrichedResult);
+    res.json(resultWithDr);
   } catch (err) {
     console.error('[GET /api/emp/frn/employee]', err);
     res.status(500).json({ message: 'Server error', error: err.message });
@@ -543,7 +608,8 @@ router.get('/estimation', protect, async (req, res) => {
       frnDate: d.frnDate || d.entryDate || d.rcvdDate || '',
       pdays: Math.floor((now - new Date(d.rcvdDate || d.entryDate || d.createdAt).getTime()) / 86400000),
     }));
-    res.json(result);
+    const resultWithDr = await attachDrQueueFallback(result);
+    res.json(resultWithDr);
   } catch (err) {
     console.error('[GET /api/emp/frn/estimation]', err);
     res.status(500).json({ message: 'Server error', error: err.message });
@@ -998,25 +1064,44 @@ router.post('/:id/sr', protect, async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    if (doc.srEscalationQueuedAt) {
-      await mirrorFrnToTodr(doc, 'DR', [], doc.srEscalationQueuedBy || req.user?.name || '');
+    const existingSrAt = doc.srEscalationQueuedAt || (doc.serviceId && doc.serviceId.srEscalationQueuedAt) || null;
+    const existingSrBy = doc.srEscalationQueuedBy || (doc.serviceId && doc.serviceId.srEscalationQueuedBy) || '';
+    if (existingSrAt) {
+      if (!doc.srEscalationQueuedAt) {
+        doc.srEscalationQueuedAt = existingSrAt;
+        doc.srEscalationQueuedBy = existingSrBy;
+        await doc.save().catch(() => {});
+      }
+      await mirrorFrnToTodr(doc, 'DR', [], existingSrBy || req.user?.name || '');
       return res.json({
         success: true,
         alreadyQueued: true,
-        srEscalationQueuedAt: doc.srEscalationQueuedAt,
-        srEscalationQueuedBy: doc.srEscalationQueuedBy || '',
+        srEscalationQueuedAt: existingSrAt,
+        srEscalationQueuedBy: existingSrBy,
       });
     }
 
+    const now = new Date();
+    const queuedBy = req.user?.name || '';
     const escalationPartNo = String(req.body?.partNo || '').trim() || doc.partNo || '';
     const escalationDoc = { 
       ...doc.toObject(), 
       partNo: escalationPartNo,
-      divisionName: doc.divisionName || (doc.serviceId && doc.serviceId.division ? doc.serviceId.division.name : '')
+      divisionName: doc.divisionName || (doc.serviceId && doc.serviceId.division ? doc.serviceId.division.name : ''),
+      srEscalationQueuedAt: now,
+      srEscalationQueuedBy: queuedBy,
     };
 
-    doc.srEscalationQueuedAt = new Date();
-    doc.srEscalationQueuedBy = req.user?.name || '';
+    await enqueueEscalationSnapshot(
+      'sr_frn',
+      doc._id,
+      queuedBy,
+      buildFrnEscalationRow(escalationDoc)
+    );
+    await mirrorFrnToTodr(escalationDoc, 'DR', [], queuedBy);
+
+    doc.srEscalationQueuedAt = now;
+    doc.srEscalationQueuedBy = queuedBy;
     await doc.save();
 
     if (doc.serviceId) {
@@ -1028,14 +1113,6 @@ router.post('/:id/sr', protect, async (req, res) => {
         }
       }).catch(err => console.error('[POST /api/emp/frn/:id/sr] Service update error:', err.message));
     }
-
-    await enqueueEscalationSnapshot(
-      'sr_frn',
-      doc._id,
-      req.user?.name || '',
-      buildFrnEscalationRow(escalationDoc)
-    );
-    await mirrorFrnToTodr(escalationDoc, 'DR', [], req.user?.name || '');
 
     res.json({
       success: true,
