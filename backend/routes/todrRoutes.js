@@ -7,6 +7,7 @@ const { protect } = require('../middleware/authMiddleware');
 const EmpFRN = require('../models/EmpFRN');
 const Service = require('../models/Service');
 const EstimationPending = require('../models/EstimationPending');
+const UnderRepair = require('../models/UnderRepair');
 
 function todayIso() {
   const now = new Date();
@@ -72,6 +73,12 @@ router.get('/', protect, async (req, res) => {
       if (missingIds2.length > 0) {
         const estPendings = await EstimationPending.find({ _id: { $in: missingIds2 } }).lean();
         estPendings.forEach(d => docMap.set(String(d._id), d));
+      }
+
+      const missingIds3 = sourceIds.filter(id => !docMap.has(id));
+      if (missingIds3.length > 0) {
+        const underRepairs = await UnderRepair.find({ _id: { $in: missingIds3 } }).populate('division', 'name').lean();
+        underRepairs.forEach(d => docMap.set(String(d._id), d));
       }
     }
     

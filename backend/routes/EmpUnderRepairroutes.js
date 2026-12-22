@@ -975,13 +975,15 @@ router.post('/:id/to', protect, async (req, res) => {
       return res.status(404).json({ message: 'Service or Under Repair record not found.' });
     }
 
-    const { hasDivisionAccessToService } = require('../utils/visibility');
+    const { hasDivisionAccessToService, hasDivisionAccessToRecord } = require('../utils/visibility');
     const role = String(req.user.role || '').toLowerCase();
     const isAdmin = role === 'admin' || role === 'superadmin';
     const userName = String(req.user.name || '').trim().toLowerCase();
 
     const targetObj = service || urDoc;
-    const hasDivisionAccess = service ? await hasDivisionAccessToService(req.user, service._id) : true;
+    const hasDivisionAccess = service
+      ? await hasDivisionAccessToService(req.user, service._id)
+      : (targetObj.division ? await hasDivisionAccessToRecord(req.user, targetObj.division) : true);
     const ownsRecord = userName && [
       targetObj.eng, targetObj.engineer, targetObj.scEng, targetObj.raEng, targetObj.submittedBy, targetObj.createdBy
     ].some(v => String(v || '').trim().toLowerCase() === userName);
@@ -1012,34 +1014,44 @@ router.post('/:id/to', protect, async (req, res) => {
     }
 
     const now = new Date();
-    if (service) {
-      service.toEscalationQueuedAt = now;
-      service.toEscalationQueuedBy = req.user?.name || '';
-      await service.save({ validateBeforeSave: false });
-    }
-    if (urDoc) {
-      urDoc.toEscalationQueuedAt = now;
-      urDoc.toEscalationQueuedBy = req.user?.name || '';
-      await urDoc.save({ validateBeforeSave: false });
-    }
-
+    const queuedBy = req.user?.name || '';
     const sourceObj = service
-      ? { ...service.toObject(), divisionName: service.divisionName || (service.division ? service.division.name : '') }
-      : urDoc.toObject();
+      ? {
+          ...service.toObject(),
+          divisionName: service.divisionName || (service.division ? service.division.name : ''),
+          toEscalationQueuedAt: now,
+          toEscalationQueuedBy: queuedBy,
+        }
+      : {
+          ...urDoc.toObject(),
+          toEscalationQueuedAt: now,
+          toEscalationQueuedBy: queuedBy,
+        };
 
     await enqueueEscalationSnapshot(
       'to_ur',
       service ? service._id : urDoc._id,
-      req.user?.name || '',
+      queuedBy,
       buildToEscalationRow(sourceObj, cleanItems)
     );
-    await mirrorUrToTodr(service || urDoc, 'TO', cleanItems, req.user?.name || '');
+    await mirrorUrToTodr(sourceObj, 'TO', cleanItems, queuedBy);
+
+    if (service) {
+      service.toEscalationQueuedAt = now;
+      service.toEscalationQueuedBy = queuedBy;
+      await service.save({ validateBeforeSave: false });
+    }
+    if (urDoc) {
+      urDoc.toEscalationQueuedAt = now;
+      urDoc.toEscalationQueuedBy = queuedBy;
+      await urDoc.save({ validateBeforeSave: false });
+    }
 
     return res.json({
       success: true,
       message: 'Queued for TO escalation.',
       toEscalationQueuedAt: now,
-      toEscalationQueuedBy: req.user?.name || '',
+      toEscalationQueuedBy: queuedBy,
     });
   } catch (e) {
     return res.status(500).json({ message: e.message });
