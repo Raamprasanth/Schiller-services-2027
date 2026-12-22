@@ -10,6 +10,7 @@
   document.documentElement.setAttribute('data-theme', localStorage.getItem('si_theme') || 'light');
 })();</script>
 <title>SchillerIndia - Closed FRN</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Syne:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
 <style>
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
@@ -547,14 +548,19 @@ async function loadData() {
     handleUnauth(res);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     DATA = await res.json();
-    DATA = DATA.map(d => ({
-      ...d,
-      id: d._id || d.id,
-      eng: d.eng || d.engineer || d.engineerName || d.fieldEngineer || '',
-      customer: d.customer || d.customerName || d.custName || '',
-      partNo: d.partNo || d.partNumber || d.part_no || '',
-      pdays: d.pdays ?? Math.floor((Date.now() - new Date(d.rcvdDate || d.entryDate || d.createdAt).getTime()) / 86400000),
-    }));
+    DATA = DATA.map(d => {
+      const pdays = computePdays(d);
+      const timestamp = fmtTimestamp(d.timestamp || d.closedAt || d.createdAt || d.updatedAt);
+      return {
+        ...d,
+        id: d._id || d.id,
+        eng: d.eng || d.engineer || d.engineerName || d.fieldEngineer || '',
+        customer: d.customer || d.customerName || d.custName || '',
+        partNo: d.partNo || d.partNumber || d.part_no || '',
+        pdays,
+        timestamp,
+      };
+    });
     populateDynamicFilters();
     applyFilters();
     updateStats();
@@ -579,7 +585,7 @@ function updateStats() {
   const repaired = DATA.filter(d => (d.typeWork||'').toUpperCase().includes('REPAIR')).length;
   const scrapped = DATA.filter(d => (d.typeWork||'').toUpperCase().includes('SCRAP')).length;
   const nofault  = DATA.filter(d => (d.typeWork||'').toUpperCase().includes('NO FAULT')).length;
-  const avg      = total ? Math.round(DATA.reduce((s, d) => s + d.pdays, 0) / total) : 0;
+  const avg      = total ? Math.round(DATA.reduce((s, d) => s + (Number.isFinite(Number(d.pdays)) ? Number(d.pdays) : 0), 0) / total) : 0;
   (document.getElementById('s-total')||{}).textContent = total;
   (document.getElementById('s-repaired')||{}).textContent = repaired;
   (document.getElementById('s-scrapped')||{}).textContent = scrapped;
@@ -713,14 +719,48 @@ function openDetail(id) {
 function closeDetail() { document.getElementById('detail-overlay').classList.remove('open'); }
 document.getElementById('detail-overlay').addEventListener('click', e => { if (e.target === document.getElementById('detail-overlay')) closeDetail(); });
 
-// -- EXPORT CSV --------------------------------------------
+// -- EXPORT EXCEL / CSV ------------------------------------
 function exportCSV() {
-  const headers = ['Entry Date','SC RNo','SC Eng','Frn No','Region','Engineer','Customer','Model','Unit Status','Def Mod','Def Gir No','Type of Work','Pend Days'];
-  const rows = filtered.map(d => [d.entryDate, d.scRno, d.scEng, d.frnNo, d.region, d.eng, d.customer, d.model, d.unitStatus, d.defMod, d.defGir, d.typeWork, d.pdays]);
-  const csv = [headers, ...rows].map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  if (!filtered.length) { showToast('No records to export.', 'err'); return; }
+  const today = new Date().toISOString().split('T')[0];
+  const headers = ['Entry Date','SC RNo','SC Eng','Frn No','Region','Engineer','Customer','Model','Unit Status','Def Mod','Def Gir No','Type of Work','Pending Days','Time Stamp'];
+  const getPdays = d => {
+    const n = computePdays(d);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const getTs = d => d.timestamp || fmtTimestamp(d.closedAt || d.createdAt || d.updatedAt) || '';
+
+  if (typeof XLSX !== 'undefined' && XLSX.utils && XLSX.writeFile) {
+    const excelRows = filtered.map(d => ({
+      'Entry Date':   d.entryDate || '',
+      'SC RNo':       d.scRno || '',
+      'SC Eng':       d.scEng || '',
+      'Frn No':       d.frnNo || '',
+      'Region':       d.region || '',
+      'Engineer':     d.eng || '',
+      'Customer':     d.customer || '',
+      'Model':        d.model || '',
+      'Unit Status':  d.unitStatus || '',
+      'Def Mod':      d.defMod || '',
+      'Def Gir No':   d.defGir || '',
+      'Type of Work': d.typeWork || '',
+      'Pending Days': getPdays(d),
+      'Time Stamp':   getTs(d),
+    }));
+    const ws = XLSX.utils.json_to_sheet(excelRows, { header: headers });
+    ws['!cols'] = headers.map(h => ({ wch: h === 'Customer' || h === 'Def Mod' ? 28 : h === 'Time Stamp' ? 20 : 15 }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Closed FRN');
+    XLSX.writeFile(wb, 'closed-frn-' + today + '.xlsx');
+    showToast('Exported ' + filtered.length + ' records to Excel.', 'ok');
+    return;
+  }
+
+  const rows = filtered.map(d => [d.entryDate || '', d.scRno || '', d.scEng || '', d.frnNo || '', d.region || '', d.eng || '', d.customer || '', d.model || '', d.unitStatus || '', d.defMod || '', d.defGir || '', d.typeWork || '', getPdays(d), getTs(d)]);
+  const csv = [headers, ...rows].map(r => r.map(v => `"${String(v === null || v === undefined ? '' : v).replace(/"/g,'""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
-  a.download = 'closed-frn-' + new Date().toISOString().split('T')[0] + '.csv';
+  a.download = 'closed-frn-' + today + '.csv';
   a.click();
   showToast('Exported ' + filtered.length + ' records.', 'ok');
 }
@@ -747,11 +787,59 @@ function setLoading() {
 function setError(msg) {
   document.getElementById('cf-tbody').innerHTML = `<tr class="loading-row"><td colspan="15" style="color:var(--red);">&#9888; ${esc(msg)}</td></tr>`;
 }
+function parseFlexDate(val) {
+  if (!val) return null;
+  if (val instanceof Date) return Number.isFinite(val.getTime()) ? val : null;
+  const s = String(val).trim();
+  if (!s || s === '-' || /^n\/?a$/i.test(s)) return null;
+  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (m) {
+    const dt = new Date(Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)));
+    return Number.isFinite(dt.getTime()) ? dt : null;
+  }
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:\s+.*)?$/);
+  if (m) {
+    let da = parseInt(m[1], 10), mo = parseInt(m[2], 10), yr = parseInt(m[3], 10);
+    if (yr < 100) yr += 2000;
+    if (mo > 12 && da <= 12) { const t = da; da = mo; mo = t; }
+    if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+      const dt = new Date(Date.UTC(yr, mo - 1, da));
+      return Number.isFinite(dt.getTime()) ? dt : null;
+    }
+  }
+  const parsed = new Date(s);
+  return Number.isFinite(parsed.getTime()) ? parsed : null;
+}
+function computePdays(d) {
+  if (d && d.pdays !== null && d.pdays !== undefined && d.pdays !== '') {
+    const num = Number(d.pdays);
+    if (Number.isFinite(num)) return Math.trunc(num);
+  }
+  const startRaw = d?.rcvdDate || d?.entryDate || d?.createdAt;
+  const endRaw   = d?.closedAt || d?.shipDateComm || d?.shipDateSC || d?.repBrdDate || d?.createdAt;
+  const sDt = parseFlexDate(startRaw);
+  if (!sDt) return 0;
+  const eDt = parseFlexDate(endRaw) || new Date();
+  const sDay = Date.UTC(sDt.getUTCFullYear(), sDt.getUTCMonth(), sDt.getUTCDate());
+  const eDay = Date.UTC(eDt.getUTCFullYear(), eDt.getUTCMonth(), eDt.getUTCDate());
+  return Math.max(0, Math.floor((eDay - sDay) / 86400000));
+}
+function fmtTimestamp(val) {
+  const dt = parseFlexDate(val);
+  if (!dt) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
+}
 function fmtDate(d) {
   if (!d) return '-';
-  const p = String(d).split('T')[0].split('-');
-  if (p.length < 3) return String(d);
-  return p[2] + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(p[1])-1] + ' ' + p[0];
+  const s = String(d).split('T')[0];
+  const p = s.split('-');
+  if (p.length === 3 && p[0].length === 4) {
+    return p[2] + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(p[1],10)-1] + ' ' + p[0];
+  }
+  const dt = parseFlexDate(d);
+  if (!dt) return String(d);
+  return String(dt.getUTCDate()).padStart(2,'0') + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getUTCMonth()] + ' ' + dt.getUTCFullYear();
 }
 function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function showToast(msg, type='ok') {

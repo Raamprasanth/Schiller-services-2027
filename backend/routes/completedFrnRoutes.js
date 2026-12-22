@@ -4,12 +4,108 @@ const mongoose     = require('mongoose');
 const CompletedFRN = require('../models/CompletedFRN');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 
-// ── Helper: compute pdays ─────────────────────────────────
-function livePdays(doc) {
-  if (doc.pdays !== null && doc.pdays !== undefined) return doc.pdays;
-  return Math.floor(
-    (Date.now() - new Date(doc.rcvdDate || doc.entryDate || doc.createdAt).getTime()) / 86400000
-  );
+// ── Helper: flexible date parser & pdays ─────────────────
+function parseFlexibleDate(val) {
+  if (!val) return null;
+  if (val instanceof Date) return Number.isFinite(val.getTime()) ? val : null;
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    if (val > 25000 && val < 100000) {
+      return new Date(Math.round((val - 25569) * 86400000));
+    }
+    const d = new Date(val);
+    return Number.isFinite(d.getTime()) ? d : null;
+  }
+  const s = String(val).trim();
+  if (!s || s === '-' || /^n\/?a$/i.test(s)) return null;
+
+  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (m) {
+    const y = parseInt(m[1], 10), mo = parseInt(m[2], 10), da = parseInt(m[3], 10);
+    if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+      return new Date(Date.UTC(y, mo - 1, da));
+    }
+  }
+
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:\s+.*)?$/);
+  if (m) {
+    let da = parseInt(m[1], 10);
+    let mo = parseInt(m[2], 10);
+    let y = parseInt(m[3], 10);
+    if (y < 100) y += 2000;
+    if (mo > 12 && da <= 12) { const tmp = da; da = mo; mo = tmp; }
+    if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+      return new Date(Date.UTC(y, mo - 1, da));
+    }
+  }
+
+  const parsed = new Date(s);
+  return Number.isFinite(parsed.getTime()) ? parsed : null;
+}
+
+function toUtcDayMs(dt, useIstOffset = false) {
+  if (!dt || !Number.isFinite(dt.getTime())) return null;
+  if (!useIstOffset) {
+    return Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+  }
+  const ist = new Date(dt.getTime() + 330 * 60000);
+  return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+}
+
+function livePdays(doc, linkedSvc = null, linkedUr = null) {
+  const raw = doc && doc.pdays;
+  if (raw !== null && raw !== undefined && raw !== '') {
+    const num = Number(raw);
+    if (Number.isFinite(num)) return Math.trunc(num);
+  }
+
+  const startCandidates = [
+    doc?.rcvdDate,
+    doc?.entryDate,
+    linkedSvc?.rcvdDate,
+    linkedSvc?.entryDate,
+    linkedUr?.entryDate,
+    doc?.createdAt,
+  ];
+  let startDate = null;
+  let startIsTimestamp = false;
+  for (let i = 0; i < startCandidates.length; i++) {
+    const c = startCandidates[i];
+    const d = parseFlexibleDate(c);
+    if (d) {
+      startDate = d;
+      startIsTimestamp = c instanceof Date || (typeof c === 'string' && c.includes('T'));
+      break;
+    }
+  }
+  if (!startDate) return 0;
+
+  const endCandidates = [
+    doc?.closedAt,
+    doc?.shipDateComm,
+    doc?.shipDateSC,
+    doc?.repBrdDate,
+    doc?.createdAt,
+  ];
+  let endDate = null;
+  let endIsTimestamp = false;
+  for (let i = 0; i < endCandidates.length; i++) {
+    const c = endCandidates[i];
+    const d = parseFlexibleDate(c);
+    if (d) {
+      endDate = d;
+      endIsTimestamp = c instanceof Date || (typeof c === 'string' && c.includes('T'));
+      break;
+    }
+  }
+  if (!endDate) {
+    endDate = new Date();
+    endIsTimestamp = true;
+  }
+
+  const startDay = toUtcDayMs(startDate, startIsTimestamp);
+  const endDay = toUtcDayMs(endDate, endIsTimestamp);
+  if (startDay === null || endDay === null) return 0;
+  return Math.max(0, Math.floor((endDay - startDay) / 86400000));
 }
 
 // ── Serialise to frontend shape ───────────────────────────
@@ -47,6 +143,7 @@ function toDTO(d) {
     pdays:            livePdays(d),
     closedBy:         d.closedBy         || '',
     closedAt:         d.closedAt         || null,
+    timestamp:        d.closedAt         || d.createdAt || null,
     createdAt:        d.createdAt,
   };
 }
@@ -57,7 +154,11 @@ async function enrichCompletedFRN(docs) {
   const UnderRepair = require('../models/UnderRepair');
   
   const dtos = docs.map(toDTO);
-  const missing = dtos.filter(d => (!d.eng && !d.engineer) || !d.customer || !d.partNo);
+  const hasStoredPdays = d => d.pdays !== null && d.pdays !== undefined && d.pdays !== '' && Number.isFinite(Number(d.pdays));
+  const missing = docs.filter((raw, idx) => {
+    const d = dtos[idx];
+    return (!d.eng && !d.engineer) || !d.customer || !d.partNo || (!raw.entryDate && !hasStoredPdays(raw));
+  });
   if (!missing.length) return dtos;
 
   const rawServiceIds = missing.map(d => String(d.serviceId || '').trim()).filter(Boolean);
@@ -75,8 +176,8 @@ async function enrichCompletedFRN(docs) {
   if (scRnos.length) urOr.push({ scRno: { $in: scRnos } });
 
   const [services, underRepairs] = await Promise.all([
-    serviceOr.length ? Service.find({ $or: serviceOr }).select('_id serviceId scReNo eng engineer engineerName fieldEngineer custName customer customerName partNo partNumber').lean().catch(() => []) : [],
-    urOr.length ? UnderRepair.find({ $or: urOr }).select('serviceId scRno eng engineer custName customer partNo').lean().catch(() => []) : []
+    serviceOr.length ? Service.find({ $or: serviceOr }).select('_id serviceId scReNo eng engineer engineerName fieldEngineer custName customer customerName partNo partNumber rcvdDate entryDate').lean().catch(() => []) : [],
+    urOr.length ? UnderRepair.find({ $or: urOr }).select('serviceId scRno eng engineer custName customer partNo entryDate').lean().catch(() => []) : []
   ]);
 
   const svcMap = new Map();
@@ -91,7 +192,8 @@ async function enrichCompletedFRN(docs) {
     if (u.scRno) urMap.set(String(u.scRno), u);
   });
 
-  return dtos.map(dto => {
+  return dtos.map((dto, idx) => {
+    const rawDoc = docs[idx];
     const sId = String(dto.serviceId || '');
     const scNo = String(dto.scRno || '');
     const linkedSvc = (sId && svcMap.get(sId)) || (scNo && svcMap.get(scNo));
@@ -105,6 +207,12 @@ async function enrichCompletedFRN(docs) {
     }
     if (!dto.partNo) {
       dto.partNo = linkedUr?.partNo || linkedSvc?.partNo || linkedSvc?.partNumber || '';
+    }
+    if (!dto.entryDate) {
+      dto.entryDate = linkedUr?.entryDate || linkedSvc?.entryDate || '';
+    }
+    if (!hasStoredPdays(rawDoc)) {
+      dto.pdays = livePdays(rawDoc, linkedSvc, linkedUr);
     }
     return dto;
   });
@@ -141,8 +249,13 @@ router.get('/', protect, async (req, res) => {
       ];
     }
 
-    const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit) || 600));
-    const docs = await CompletedFRN.find(filter).sort({ createdAt: -1 }).limit(limit).lean();
+    const rawLimit = req.query.limit;
+    const parsedLimit = rawLimit && String(rawLimit).toLowerCase() !== 'all' ? parseInt(rawLimit, 10) : 0;
+    let queryExec = CompletedFRN.find(filter).sort({ createdAt: -1 });
+    if (Number.isFinite(parsedLimit) && parsedLimit > 0) {
+      queryExec = queryExec.limit(parsedLimit);
+    }
+    const docs = await queryExec.lean();
     const enriched = await enrichCompletedFRN(docs);
     res.json(enriched);
   } catch (e) {
@@ -193,8 +306,13 @@ router.get('/admin/all', protect, adminOnly, async (req, res) => {
       ];
     }
 
-    const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit) || 600));
-    const docs = await CompletedFRN.find(query).sort({ createdAt: -1 }).limit(limit).lean();
+    const rawLimit = req.query.limit;
+    const parsedLimit = rawLimit && String(rawLimit).toLowerCase() !== 'all' ? parseInt(rawLimit, 10) : 0;
+    let queryExec = CompletedFRN.find(query).sort({ createdAt: -1 });
+    if (Number.isFinite(parsedLimit) && parsedLimit > 0) {
+      queryExec = queryExec.limit(parsedLimit);
+    }
+    const docs = await queryExec.lean();
     const enriched = await enrichCompletedFRN(docs);
     res.json(enriched);
   } catch (e) {
@@ -217,6 +335,9 @@ router.post('/', protect, async (req, res) => {
 
     if (!scRno) return res.status(400).json({ message: 'scRno is required.' });
 
+    const closedAt = new Date();
+    const computedPdays = livePdays({ entryDate, shipDateSC, shipDateComm, repBrdDate, closedAt, pdays });
+
     const doc = await CompletedFRN.create({
       serviceId, frnId, scCompletedFrnId,
       entryDate, scRno, scEng, frnNo,
@@ -226,9 +347,9 @@ router.post('/', protect, async (req, res) => {
       defUnitGir: defUnitGir || 'NA',
       repGirSno, finalRemarks, techRemarks, components,
       typeWork, reportType, destination, shipDateSC, shipDateComm,
-      pdays: pdays ?? null,
+      pdays: computedPdays,
       closedBy:  req.user?.name || '',
-      closedAt:  new Date(),
+      closedAt,
     });
 
     res.status(201).json(toDTO(doc));
