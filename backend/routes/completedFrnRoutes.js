@@ -120,13 +120,16 @@ function toDTO(d) {
     scEng:            d.scEng            || '',
     frnNo:            d.frnNo            || '',
     region:           d.region           || '',
+    branch:           d.branch           || d.region || '',
     eng:              d.eng              || d.engineer || d.engineerName || d.fieldEngineer || '',
     customer:         d.customer         || d.customerName || d.custName || '',
     model:            d.model            || '',
+    unitSl:           d.unitSl           || d.unitSerialNo || '',
     unitStatus:       d.unitStatus       || '',
     partNo:           d.partNo           || d.partNumber || d.part_no || '',
     defMod:           d.defMod           || '',
     defGir:           d.defGir           || '',
+    bscon:            d.bscon            || '',
     raEng:            d.raEng            || '',
     repBrdDate:       d.repBrdDate       || '',
     dcNo:             d.dcNo             || '',
@@ -157,7 +160,7 @@ async function enrichCompletedFRN(docs) {
   const hasStoredPdays = d => d.pdays !== null && d.pdays !== undefined && d.pdays !== '' && Number.isFinite(Number(d.pdays));
   const missing = docs.filter((raw, idx) => {
     const d = dtos[idx];
-    return (!d.eng && !d.engineer) || !d.customer || !d.partNo || (!raw.entryDate && !hasStoredPdays(raw));
+    return (!d.eng && !d.engineer) || !d.customer || !d.partNo || !d.unitSl || !d.bscon || !raw.branch || (!raw.entryDate && !hasStoredPdays(raw));
   });
   if (!missing.length) return dtos;
 
@@ -176,8 +179,8 @@ async function enrichCompletedFRN(docs) {
   if (scRnos.length) urOr.push({ scRno: { $in: scRnos } });
 
   const [services, underRepairs] = await Promise.all([
-    serviceOr.length ? Service.find({ $or: serviceOr }).select('_id serviceId scReNo eng engineer engineerName fieldEngineer custName customer customerName partNo partNumber rcvdDate entryDate').lean().catch(() => []) : [],
-    urOr.length ? UnderRepair.find({ $or: urOr }).select('serviceId scRno eng engineer custName customer partNo entryDate').lean().catch(() => []) : []
+    serviceOr.length ? Service.find({ $or: serviceOr }).select('_id serviceId scReNo eng engineer engineerName fieldEngineer custName customer customerName partNo partNumber unitSl bscon branch reg rcvdDate entryDate').lean().catch(() => []) : [],
+    urOr.length ? UnderRepair.find({ $or: urOr }).select('serviceId scRno eng engineer custName customer partNo unitSl bscon branch reg entryDate').lean().catch(() => []) : []
   ]);
 
   const svcMap = new Map();
@@ -207,6 +210,15 @@ async function enrichCompletedFRN(docs) {
     }
     if (!dto.partNo) {
       dto.partNo = linkedUr?.partNo || linkedSvc?.partNo || linkedSvc?.partNumber || '';
+    }
+    if (!dto.unitSl) {
+      dto.unitSl = linkedUr?.unitSl || linkedSvc?.unitSl || '';
+    }
+    if (!dto.bscon) {
+      dto.bscon = linkedUr?.bscon || linkedSvc?.bscon || '';
+    }
+    if (!rawDoc.branch) {
+      dto.branch = linkedUr?.branch || linkedSvc?.branch || dto.branch || dto.region || '';
     }
     if (!dto.entryDate) {
       dto.entryDate = linkedUr?.entryDate || linkedSvc?.entryDate || '';

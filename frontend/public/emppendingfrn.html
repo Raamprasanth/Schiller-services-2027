@@ -2897,30 +2897,31 @@
                   <div class="chk-all-wrap"><input type="checkbox" class="row-chk" id="chk-all"
                       title="Select/Deselect all on page" onchange="toggleSelectAll(this.checked)" /></div>
                 </th>
-                <th style="width:46px;">Id <span class="si">&#8693;</span></th>
+                <th style="width:46px;">ID <span class="si">&#8693;</span></th>
                 <th onclick="sortBy('entryDate')">Entry Date <span class="si">&#8693;</span></th>
                 <th>Update</th>
-                <th onclick="sortBy('scRno')" class="sorted">Sc RNo <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('scEng')">Sc Eng <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('frnNo')">Frn No <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('customer')">Cust Name <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('model')">Model <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('unitStatus')">Unit St <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('partNo')">Part No <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('defMod')">Def Mod / Brd <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('scRno')" class="sorted">SC RNO <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('scEng')">SC Engineer <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('frnNo')">FRN Number <span class="si">&#8693;</span></th>
                 <th onclick="sortBy('defGir')">Def Gir No <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('defMod')">Def Mod/BRD <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('unitSl')">Unit SL NO <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('partNo')">Part Number <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('customer')">Customer Name <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('model')">Model <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('unitStatus')">Unit Status <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
                 <th onclick="sortBy('bscon')">BSCON <span class="si">&#8693;</span></th>
                 <th onclick="sortBy('pdays')" class="sorted">Pend Days <span class="si">&#8693;</span></th>
                 <th>Repair</th>
                 <th>Spares Req</th>
-                <th>TO ES</th>
+                <th>To ES</th>
               </tr>
             </thead>
             <tbody id="frn-tbody">
               <tr class="loading-row">
-                <td colspan="19"><span class="spin"></span>Loading from database...</td>
+                <td colspan="21"><span class="spin"></span>Loading from database...</td>
               </tr>
             </tbody>
           </table>
@@ -3178,7 +3179,7 @@
       window.scrollTo({ top: document.querySelector('.table-card') ? document.querySelector('.table-card').offsetTop - 10 : 0, behavior: 'smooth' });
     }
     function applyFilters() { const q = document.getElementById('tbl-search').value.toLowerCase(); filtered = FRN_DATA.filter(d => { if (_activeCardFilter === 'normal' && !(d.pdays < 3)) return false; if (_activeCardFilter === 'warning' && !(d.pdays >= 3 && d.pdays <= 7)) return false; if (_activeCardFilter === 'critical' && !(d.pdays > 7)) return false; return (!q || ((d.scRno || '') + ' ' + (d.customer || '') + ' ' + (d.eng || '') + ' ' + (d.scEng || '') + ' ' + (d.frnNo || '') + ' ' + (d.model || '') + ' ' + (d.defGir || '')).toLowerCase().includes(q)); }); sortArr(); currentPage = 1; renderTable(); }
-    function sortBy(k) { if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = -1; } sortArr(); renderTable(); }
+    function sortBy(k) { if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = -1; } sortArr(); currentPage = 1; renderTable(); }
     function sortArr() { filtered.sort((a, b) => { const av = a[sortKey] ?? '', bv = b[sortKey] ?? ''; if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * sortDir; return String(av).toLowerCase() < String(bv).toLowerCase() ? -sortDir : String(av).toLowerCase() > String(bv).toLowerCase() ? sortDir : 0; }); }
     function renderRepairStateButton(id, isSent, isCompleted, titlePrefix = 'RT FRN') { const stateClass = isCompleted ? 'repair-complete' : isSent ? 'repair-sent' : 'repair-pending'; const stateLabel = isCompleted ? 'RC' : isSent ? 'RS' : 'RP'; const stateTitle = isCompleted ? 'Repair completed' : isSent ? 'Sent to ' + titlePrefix : 'Send to ' + titlePrefix; return '<button class="btn-xs repair-state ' + stateClass + '" onclick="openRepairModal(\'' + id + '\')" title="' + stateTitle + '">' + stateLabel + '</button>'; }
     function renderTable() {
@@ -3188,7 +3189,7 @@
       const slice = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
       (document.getElementById('count-chip') || {}).textContent = total + ' entr' + (total === 1 ? 'y' : 'ies');
       const tbody = document.getElementById('frn-tbody');
-      if (!total) { tbody.innerHTML = '<tr><td colspan="18" style="text-align:center;padding:40px;color:var(--muted);">No records found</td></tr>'; return; }
+      if (!total) { tbody.innerHTML = '<tr><td colspan="21" style="text-align:center;padding:40px;color:var(--muted);">No records found</td></tr>'; return; }
       else {
         tbody.innerHTML = slice.map((d, i) => {
           const rid = d._id || d.id; const pc = d.pdays > 150 ? 'pdays-crit' : d.pdays >= 80 ? 'pdays-warn' : 'pdays-ok'; const checked = selectedIds.has(rid) ? 'checked' : ''; const branchVal = d.branch || d.region || '-'; return `<tr class="${selectedIds.has(rid) ? 'row-selected' : ''}">
@@ -3196,19 +3197,23 @@
     <td class="mono" style="color:var(--muted);">${(currentPage - 1) * perPage + i + 1}</td>
     <td style="font-size:11px;color:var(--soft);">${fmtDate(d.entryDate)}</td>
     <td><button class="btn-xs update" onclick="openUpdateModal('${rid}')" title="Update">&#9999;&#65039;</button></td>
-    <td style="font-weight:600;color:var(--accent2);">${d.scRno || '-'}</td>
-    <td>${d.scEng || '-'}</td>
-    <td class="mono">${String(d.frnNo || '-')}</td>
-    <td><span class="branch-tag">${branchVal}</span></td>
-    <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;">${d.eng || '-'}</td>
-    <td style="max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">${d.customer || '-'}</td>
+    <td style="font-weight:600;color:var(--accent2);">${esc(d.scRno || '-')}</td>
+    <td>${esc(d.scEng || '-')}</td>
+    <td class="mono">${esc(String(d.frnNo || '-'))}</td>
+    <td><span class="gir-badge">${esc(d.defGir || '-')}</span></td>
+    <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">${esc(d.defMod || '-')}</td>
+    <td class="mono">${esc(d.unitSl || '-')}</td>
+    <td>${esc(d.partNo || '-')}</td>
+    <td style="max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">${esc(d.customer || '-')}</td>
     <td style="font-weight:600;color:var(--accent2);">${esc(d.model || '-')}</td>
     <td>${unitPill(d.unitStatus)}</td>
-    <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">${esc(d.defMod || '-')}</td>
-    <td><span class="gir-badge">${esc(d.defGir || '-')}</span></td>
+    <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;">${esc(d.eng || '-')}</td>
+    <td><span class="branch-tag">${esc(branchVal)}</span></td>
     <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--soft);" title="${esc(d.bscon || '-')}">${esc(d.bscon || '-')}</td>
     <td style="font-weight:600;">${d.pdays}</td>
     <td>${renderRepairStateButton(rid, !!d.rtfrnSent, !!d.rtfrnCompleted, 'RT FRN')}</td>
+    <td><button class="btn-xs ${d.srEscalationQueuedAt ? 'dr-queued' : 'dr-action'}" onclick="queueSrEscalation('${rid}')" title="${d.srEscalationQueuedAt ? 'Already queued for DR escalation' : 'Queue to DR escalation'}">DR</button></td>
+    <td><button class="btn-xs ${d.toEscalationQueuedAt ? 'to-queued' : 'to-action'}" onclick="openToEscalationModal('${rid}')" title="${d.toEscalationQueuedAt ? 'Already queued for TO Escalation' : 'Queue to TO Escalation'}" ${d.srEscalationQueuedAt ? 'disabled' : ''}>TO</button></td>
   </tr>`;
         }).join('');
       }
@@ -4502,7 +4507,7 @@ function exportCSV(){
       const slice = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
       (document.getElementById('count-chip') || {}).textContent = total + ' entr' + (total === 1 ? 'y' : 'ies');
       const tbody = document.getElementById('frn-tbody');
-      if (!total) { tbody.innerHTML = `<tr><td colspan="20"><div class="empty-st"><div class="ei">&#128196;</div><div class="et">${FRN_DATA.length ? 'No records match the current filters' : 'No Pending FRN records'}</div><div class="es">${FRN_DATA.length ? 'Try clearing the filters.' : 'All pending FRN records will appear here.'}</div></div></td></tr>`; }
+      if (!total) { tbody.innerHTML = `<tr><td colspan="21"><div class="empty-st"><div class="ei">&#128196;</div><div class="et">${FRN_DATA.length ? 'No records match the current filters' : 'No Pending FRN records'}</div><div class="es">${FRN_DATA.length ? 'Try clearing the filters.' : 'All pending FRN records will appear here.'}</div></div></td></tr>`; }
       else {
         tbody.innerHTML = slice.map((d, i) => {
           const rid = d._id || d.id; const pc = d.pdays > 7 ? 'pdays-crit' : d.pdays >= 3 ? 'pdays-warn' : 'pdays-ok'; const checked = selectedIds.has(rid) ? 'checked' : ''; const branchVal = d.branch || d.region || '-'; return `<tr class="${selectedIds.has(rid) ? 'row-selected' : ''}">
@@ -4513,14 +4518,15 @@ function exportCSV(){
     <td style="font-weight:600;color:var(--accent2);">${esc(d.scRno || '-')}</td>
     <td>${esc(d.scEng || '-')}</td>
     <td class="mono">${esc(String(d.frnNo || '-'))}</td>
-    <td><span class="branch-tag">${esc(branchVal)}</span></td>
-    <td>${esc(d.eng || '-')}</td>
+    <td><span class="gir-badge">${esc(d.defGir || '-')}</span></td>
+    <td>${esc(d.defMod || '-')}</td>
+    <td class="mono">${esc(d.unitSl || '-')}</td>
+    <td>${esc(d.partNo || '-')}</td>
     <td>${esc(d.customer || '-')}</td>
     <td>${esc(d.model || '-')}</td>
     <td><span class="s-pill ${pillCls(d.unitStatus)}">${esc(d.unitStatus || 'NA')}</span></td>
-    <td>${esc(d.partNo || '-')}</td>
-    <td>${esc(d.defMod || '-')}</td>
-    <td><span class="gir-badge">${esc(d.defGir || '-')}</span></td>
+    <td>${esc(d.eng || '-')}</td>
+    <td><span class="branch-tag">${esc(branchVal)}</span></td>
     <td title="${esc(d.bscon || '-')}">${esc((d.bscon || '-').slice(0, 42))}${(d.bscon || '').length > 42 ? '...' : ''}</td>
     <td style="font-weight:600;">${d.pdays}</td>
     <td>${renderRepairStateButton(rid, !!d.rtfrnSent, !!d.rtfrnCompleted, 'RT FRN')}</td>
@@ -4534,7 +4540,7 @@ function exportCSV(){
       renderPagination(pages); updateSelectionUI();
     }
 
-    function setLoading() { document.getElementById('frn-tbody').innerHTML = '<tr class="loading-row"><td colspan="20"><span class="spin"></span>Loading from database...</td></tr>';['s-total', 's-normal', 's-warn', 's-critical'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = '-'; }); }
+    function setLoading() { document.getElementById('frn-tbody').innerHTML = '<tr class="loading-row"><td colspan="21"><span class="spin"></span>Loading from database...</td></tr>';['s-total', 's-normal', 's-warn', 's-critical'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = '-'; }); }
 
     configurePendingStatCards();
 
@@ -4543,12 +4549,12 @@ function exportCSV(){
     function gp(p) { currentPage = p; renderTable(); }
     function setLoading() {
       const tbody = document.getElementById('frn-tbody');
-      if (tbody) tbody.innerHTML = '<tr class="loading-row"><td colspan="20"><span class="spin"></span>Loading from database...</td></tr>';
+      if (tbody) tbody.innerHTML = '<tr class="loading-row"><td colspan="21"><span class="spin"></span>Loading from database...</td></tr>';
       ['s-total', 's-critical', 's-warn', 's-avg'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = '-'; });
     }
     function setError(msg) {
       const tbody = document.getElementById('frn-tbody');
-      if (tbody) tbody.innerHTML = `<tr class="loading-row"><td colspan="20" style="color:var(--red);">&#9888; ${esc(msg)}</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr class="loading-row"><td colspan="21" style="color:var(--red);">&#9888; ${esc(msg)}</td></tr>`;
       const info = document.getElementById('tbl-info'); if (info) info.textContent = 'Load failed';
       const count = document.getElementById('count-chip'); if (count) count.textContent = '0 entries';
     }

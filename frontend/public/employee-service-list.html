@@ -364,26 +364,29 @@ table.svc-table tbody tr:last-child td{border-bottom:none;}
         <div class="table-wrap">
           <table class="svc-table">
             <thead><tr>
-              <th onclick="sortBy('status')">Status <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('typeWork')">Type of Work <span class="si">&#8693;</span></th>
+              <th style="width:46px;">ID</th>
               <th onclick="sortBy('entryDate')">Entry Date <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('scReNo')">Sc ReNo <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('scEng')">Sc Eng <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('raEng')">RA Engineer <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('frnNo')">Frn No <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('custName')">Cust Name <span class="si">&#8693;</span></th>
+              <th>Update</th>
+              <th onclick="sortBy('scReNo')">SC RNO <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('scEng')">SC Engineer <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('frnNo')">FRN Number <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('defGir')">Def Gir No <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('defMod')">Def Mod/BRD <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('unitSl')">Unit SL NO <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('partNo')">Part Number <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('custName')">Customer Name <span class="si">&#8693;</span></th>
               <th onclick="sortBy('model')">Model <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('unitSts')">Unit Sts <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('partNo')">Part No <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('defMod')">Def Mod/brd <span class="si">&#8693;</span></th>
-              <th onclick="sortBy('defGir')">Def Gir <span class="si">&#8693;</span></th>
-              <th>PD PFRN</th><th>PD ESTP</th><th>PD URP</th>
-              <th>Auto-sent to</th>
+              <th onclick="sortBy('unitSts')">Unit Status <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('bscon')">BSCON <span class="si">&#8693;</span></th>
+              <th>Pend Days</th>
+              <th>Repair</th>
+              <th>Spares Req</th>
+              <th>To ES</th>
             </tr></thead>
             <tbody id="svc-tbody">
-              <tr><td colspan="19" style="text-align:center;padding:40px;color:var(--muted);">Loading</td></tr>
+              <tr><td colspan="20" style="text-align:center;padding:40px;color:var(--muted);">Loading</td></tr>
             </tbody>
           </table>
         </div>
@@ -976,7 +979,7 @@ function buildPageParams(page) {
 async function loadPage(page) {
   setLoading(true);
   const tbody = document.getElementById('svc-tbody');
-  if(tbody) tbody.innerHTML='<tr><td colspan="19" style="text-align:center;padding:32px;color:var(--muted);font-size:13px;">Loading\u2026</td></tr>';
+  if(tbody) tbody.innerHTML='<tr><td colspan="20" style="text-align:center;padding:32px;color:var(--muted);font-size:13px;">Loading\u2026</td></tr>';
   try {
     const result    = await apiGetPage(buildPageParams(page||currentPage));
     services        = (result.data||[]).map(s=>({...s,id:s._id||s.id}));
@@ -1139,7 +1142,7 @@ function applyFilters(debounceSearch) {
   }
 }
 
-function sortBy(key) { if(sortKey===key) sortDir*=-1; else{sortKey=key;sortDir=1;} sortArr(); renderTable(); }
+function sortBy(key) { if(sortKey===key) sortDir*=-1; else{sortKey=key;sortDir=1;} sortArr(); currentPage = 1; renderTable(); }
 function sortArr()   { services.sort((a,b)=>{const getVal=x=>sortKey==='typeWork'?(x.typeWork||x.typeOfWork||x.type||''):(x[sortKey]||''); const av=String(getVal(a)).toLowerCase(),bv=String(getVal(b)).toLowerCase();return av<bv?-sortDir:av>bv?sortDir:0;}); }
 
 function getRoutingTags(s) {
@@ -1160,47 +1163,42 @@ function renderTable() {
   (document.getElementById('count-chip')||{}).textContent = total+' entr'+(total===1?'y':'ies');
   const tbody = document.getElementById('svc-tbody');
   if(!slice.length){
-    tbody.innerHTML=`<tr><td colspan="19" style="text-align:center;padding:40px;color:var(--muted);font-size:13px;">${totalRecords===0?'No service records yet. Click <strong>+ Add New Record</strong>.':'No records match the current filters.'}</td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="20" style="text-align:center;padding:40px;color:var(--muted);font-size:13px;">${totalRecords===0?'No service records yet. Click <strong>+ Add New Record</strong>.':'No records match the current filters.'}</td></tr>`;
   } else {
-    tbody.innerHTML=slice.map(s=>{
+    tbody.innerHTML=slice.map((s,i)=>{
       const rowId=s._id||s.id; const owner=isOwner(s);
-      const sc=s.status==='completed'?'sp-completed':s.status==='pending'?'sp-pending':s.status==='escalated'?'sp-escalated':'sp-inprogress';
-      const lbl=s.status?s.status.replace('_',' ').replace(/\b\w/g,c=>c.toUpperCase()):'';
-      const tw=s.typeWork||s.typeOfWork||s.type||'-';
-      const tags=getRoutingTags(s);
-      let dynPdPfrn = 0, dynPdEstp = 0, dynPdUrp = 0;
+      let pendDays = 0;
       const baseDateStr = s.rcvdDate || s.entryDate || s.createdAt;
-      if(baseDateStr) {
+      if(baseDateStr && s.status !== 'completed') {
         const d = new Date(baseDateStr);
         if(!isNaN(d.getTime())) {
-          const days = Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
-          if(tags.includes('Pending FRN')) dynPdPfrn = days;
-          if(tags.includes('Estimation Pending') || tags.includes('SO Pending')) dynPdEstp = days;
-          if(tags.includes('Under Repair')) dynPdUrp = days;
+          pendDays = Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
         }
       }
-      const editBtn=owner?`<button class="btn-xs edit" onclick="editService('${rowId}')">Edit</button>`:`<button class="btn-xs locked" disabled title="Only your records">Edit</button>`;
-      const delBtn=owner?`<button class="btn-xs del" onclick="deleteService('${rowId}')">Delete</button>`:`<button class="btn-xs locked" disabled title="Only your records">Delete</button>`;
+      const repairStatus = (s.rtfrnCompleted || s.rtobCompleted || s.rturCompleted) ? 'RC'
+        : (s.rtfrnSent || s.rtobSent || s.rturSent) ? 'RS' : '-';
+      const editBtn=owner?`<button class="btn-xs edit" onclick="editService('${rowId}')" title="Update">&#9999;&#65039;</button>`:`<button class="btn-xs locked" disabled title="Only your records">&#9999;&#65039;</button>`;
       return`<tr class="${owner?'my-row':''}">
-        <td><span class="s-pill ${sc}">${lbl}</span></td>
-        <td style="font-size:11px;font-weight:600;color:var(--text);white-space:nowrap;">${esc(tw)}</td>
+        <td style="font-family:monospace;font-size:11px;color:var(--muted);">${(currentPage-1)*perPage+i+1}</td>
         <td style="font-size:11px;color:var(--soft);">${fmt(s.entryDate)}</td>
-        <td style="font-weight:600;color:var(--accent2);">${s.scReNo||''}</td>
-        <td>${s.scEng||''}</td>
-        <td>${s.raEng||''}</td>
-        <td style="font-family:monospace;font-size:11px;">${s.frnNo||''}</td>
-        <td><span style="background:rgba(0,104,181,0.1);color:var(--accent);padding:2px 7px;border-radius:10px;font-size:10px;font-weight:700;">${s.branch||''}</span></td>
-        <td>${s.eng||''}</td>
-        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;" title="${esc(s.custName||s.customer||'')}">${s.custName||s.customer||''}</td>
-        <td style="font-weight:600;">${s.model||''}</td>
-        <td>${s.unitSts||''}</td>
-        <td style="font-family:monospace;font-size:11px;">${esc(s.partNo||'-')}</td>
-        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">${s.defMod||''}</td>
+        <td>${editBtn}</td>
+        <td style="font-weight:600;color:var(--accent2);">${esc(s.scReNo||'-')}</td>
+        <td>${esc(s.scEng||'-')}</td>
+        <td style="font-family:monospace;font-size:11px;">${esc(s.frnNo||'-')}</td>
         <td><span class="gir-badge">${esc(s.defGir||'-')}</span></td>
-        <td style="font-size:11px;">${dynPdPfrn}</td>
-        <td style="font-size:11px;">${dynPdEstp}</td>
-        <td style="font-size:11px;">${dynPdUrp}</td>
-        <td style="font-size:11px;">${tags||'<span style="color:var(--muted);font-size:10px;"></span>'}</td>
+        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">${esc(s.defMod||'-')}</td>
+        <td style="font-family:monospace;font-size:11px;">${esc(s.unitSl||'-')}</td>
+        <td style="font-family:monospace;font-size:11px;">${esc(s.partNo||'-')}</td>
+        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;" title="${esc(s.custName||s.customer||'')}">${esc(s.custName||s.customer||'-')}</td>
+        <td style="font-weight:600;">${esc(s.model||'-')}</td>
+        <td>${esc(s.unitSts||'-')}</td>
+        <td>${esc(s.eng||'-')}</td>
+        <td><span style="background:rgba(0,104,181,0.1);color:var(--accent);padding:2px 7px;border-radius:10px;font-size:10px;font-weight:700;">${esc(s.branch||s.reg||'-')}</span></td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--soft);" title="${esc(s.bscon||'')}">${esc(s.bscon||'-')}</td>
+        <td style="font-size:11px;font-weight:600;">${pendDays}</td>
+        <td style="font-size:11px;font-weight:600;">${repairStatus}</td>
+        <td style="font-size:11px;">${s.srEscalationQueuedAt?'DR':'-'}</td>
+        <td style="font-size:11px;">${s.toEscalationQueuedAt?'TO':'-'}</td>
       </tr>`;
     }).join('');
   }

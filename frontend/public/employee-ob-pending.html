@@ -2148,25 +2148,31 @@
               <tr>
                 <th class="check-col"><input type="checkbox" class="row-check" id="select-all-ob"
                     onchange="toggleSelectAll(this.checked)" title="Select all visible" /></th>
+                <th style="width:46px;">ID <span class="si">&#8693;</span></th>
                 <th onclick="sortBy('entryDate')">Entry Date <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('scReNo')">SC Ref No <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('scEng')">SC Eng <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('frnNo')">FRN No <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('custName')">Customer <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('unitSts')">Unit Sts <span class="si">&#8693;</span></th>
+                <th>Update</th>
+                <th onclick="sortBy('scReNo')">SC RNO <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('scEng')">SC Engineer <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('frnNo')">FRN Number <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('defGir')">Def Gir No <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('defMod')">Def Mod/BRD <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('unitSl')">Unit SL NO <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('partNo')">Part Number <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('custName')">Customer Name <span class="si">&#8693;</span></th>
                 <th onclick="sortBy('model')">Model <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('partNo')">Part No <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('defMod')">Def Mod / Brd <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('defGir')">DEF GIR NO <span class="si">&#8693;</span></th>
-                <th onclick="sortBy('pdOb')">PEND DAYS <span class="si">&#8693;</span></th>
-                <th>OB Status</th>
+                <th onclick="sortBy('unitSts')">Unit Status <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('bscon')">BSCON <span class="si">&#8693;</span></th>
+                <th onclick="sortBy('pdOb')">Pend Days <span class="si">&#8693;</span></th>
+                <th>Repair</th>
+                <th>Spares Req</th>
+                <th>To ES</th>
               </tr>
             </thead>
             <tbody id="ob-tbody">
               <tr class="loading-row">
-                <td colspan="15"><span class="spin"></span>Loading from database...</td>
+                <td colspan="21"><span class="spin"></span>Loading from database...</td>
               </tr>
             </tbody>
           </table>
@@ -2357,7 +2363,7 @@
       });
       sortArr(); currentPage = 1; renderTable();
     }
-    function sortBy(k) { if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = -1; } sortArr(); renderTable(); }
+    function sortBy(k) { if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = -1; } sortArr(); currentPage = 1; renderTable(); }
     function sortArr() {
       filtered.sort((a, b) => {
         if (sortKey === 'pdOb') return (a.pdOb - b.pdOb) * sortDir;
@@ -2410,32 +2416,38 @@
       (document.getElementById('count-chip') || {}).textContent = total + ' entr' + (total === 1 ? 'y' : 'ies');
       const tbody = document.getElementById('ob-tbody');
       if (!slice.length) {
-        tbody.innerHTML = `<tr><td colspan="15"><div class="empty-st">
+        tbody.innerHTML = `<tr><td colspan="21"><div class="empty-st">
       <div class="ei">&#128196;</div>
       <div class="et">${allRecords.length ? 'No records match the current filters' : 'No OB Pending Records'}</div>
       <div class="es">${allRecords.length ? 'Try clearing the filters.' : 'Service records with Unit Status OW or LAMC will appear here.'}</div>
     </div></td></tr>`;
       } else {
-        tbody.innerHTML = slice.map(s => {
+        tbody.innerHTML = slice.map((s, i) => {
           const rowId = s._id || s.id;
           const pdClass = s.pdOb > 90 ? 'pday-high' : s.pdOb >= 30 ? 'pday-mid' : 'pday-ok';
           const unitClass = s.unitSts === 'OW' ? 'sp-ow' : s.unitSts === 'LAMC' ? 'sp-lamc' : 'sp-pending';
           return `<tr>
         <td class="check-col"><input type="checkbox" class="row-check" ${selectedIds.has(String(rowId)) ? 'checked' : ''} onchange="toggleRowSelection('${rowId}',this.checked)"/></td>
+        <td class="mono" style="color:var(--muted);">${(currentPage - 1) * perPage + i + 1}</td>
         <td style="font-size:11px;color:var(--soft);">${fmtDate(s.entryDate)}</td>
+        <td><button class="btn-xs est" onclick="openEstModal('${rowId}')" title="Update">&#9999;&#65039;</button></td>
         <td style="font-weight:600;color:var(--accent2);">${esc(s.scReNo || '-')}</td>
         <td>${esc(s.scEng || '-')}</td>
         <td class="mono" style="color:var(--accent);">${esc(s.frnNo || '-')}</td>
-        <td><span class="region-tag">${esc(s.branch || s.reg || '-')}</span></td>
-        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">${esc(s.eng || '-')}</td>
-        <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">${esc(s.custName || s.customer || '-')}</td>
-        <td><span class="s-pill ${unitClass}">${esc(s.unitSts || '-')}</span></td>
-        <td style="font-weight:600;color:var(--accent2);">${esc(s.model || '-')}</td>
-        <td>${esc(s.partNo || '-')}</td>
-        <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">${esc(s.defMod || '-')}</td>
         <td><span class="gir-badge">${esc(s.defGir || '-')}</span></td>
+        <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">${esc(s.defMod || '-')}</td>
+        <td class="mono">${esc(s.unitSl || '-')}</td>
+        <td>${esc(s.partNo || '-')}</td>
+        <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">${esc(s.custName || s.customer || '-')}</td>
+        <td style="font-weight:600;color:var(--accent2);">${esc(s.model || '-')}</td>
+        <td><span class="s-pill ${unitClass}">${esc(s.unitSts || '-')}</span></td>
+        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">${esc(s.eng || '-')}</td>
+        <td><span class="region-tag">${esc(s.branch || s.reg || '-')}</span></td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--soft);" title="${esc(s.bscon || '-')}">${esc(s.bscon || '-')}</td>
         <td style="font-weight:600;color:var(--accent2);">${s.pdOb} days</td>
-        <td><span class="s-pill ${stsClass}">${esc(obSts)}</span></td>
+        <td>${renderRepairStateButton(rowId, !!s.rtobSent, !!s.rtobCompleted, 'RT OB')}</td>
+        <td style="color:var(--muted);">-</td>
+        <td style="color:var(--muted);">-</td>
       </tr>`;
         }).join('');
       }
@@ -3294,12 +3306,12 @@
     function gp(p) { currentPage = p; renderTable(); }
     function setLoading() {
       const tbody = document.getElementById('ob-tbody');
-      if (tbody) tbody.innerHTML = '<tr class="loading-row"><td colspan="15"><span class="spin"></span>Loading from database...</td></tr>';
+      if (tbody) tbody.innerHTML = '<tr class="loading-row"><td colspan="21"><span class="spin"></span>Loading from database...</td></tr>';
       ['stat-total', 'stat-high', 'stat-mid', 'stat-low'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = '-'; });
     }
     function setError(msg) {
       const tbody = document.getElementById('ob-tbody');
-      if (tbody) tbody.innerHTML = `<tr class="loading-row"><td colspan="15" style="color:var(--red);">&#9888; ${esc(msg)}</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr class="loading-row"><td colspan="21" style="color:var(--red);">&#9888; ${esc(msg)}</td></tr>`;
       const info = document.getElementById('tbl-info'); if (info) info.textContent = 'Load failed';
       const count = document.getElementById('count-badge'); if (count) count.textContent = '0 entries';
     }
@@ -3320,15 +3332,7 @@
     configureObStatCards();
 
     function configureObTableColumns() {
-      const headerRow = document.querySelector('.ob-table thead tr');
-      if (!headerRow) return;
-      const headers = Array.from(headerRow.children);
-      // Rename the last header (OB Status) to "Repair" since data renders the RT OB button there
-      const lastHeader = headers[headers.length - 1];
-      if (lastHeader && !lastHeader.getAttribute('data-col')) {
-        lastHeader.textContent = 'Repair';
-        lastHeader.setAttribute('data-col', 'repair');
-      }
+      // Columns configured directly in table markup
     }
 
     function normalizeRtDivision(record) {
@@ -3436,32 +3440,38 @@
       (document.getElementById('count-chip') || {}).textContent = total + ' entr' + (total === 1 ? 'y' : 'ies');
       const tbody = document.getElementById('ob-tbody');
       if (!slice.length) {
-        tbody.innerHTML = `<tr><td colspan="14"><div class="empty-st">
+        tbody.innerHTML = `<tr><td colspan="21"><div class="empty-st">
       <div class="ei">&#128196;</div>
       <div class="et">${allRecords.length ? 'No records match the current filters' : 'No OB Pending Records'}</div>
       <div class="es">${allRecords.length ? 'Try clearing the filters.' : 'Service records with Unit Status OW or LAMC will appear here.'}</div>
     </div></td></tr>`;
       } else {
-        tbody.innerHTML = slice.map(s => {
+        tbody.innerHTML = slice.map((s, i) => {
           const rowId = s._id || s.id;
           const pdClass = s.pdOb > 90 ? 'pday-high' : s.pdOb >= 30 ? 'pday-mid' : 'pday-ok';
           const unitClass = s.unitSts === 'OW' ? 'sp-ow' : s.unitSts === 'LAMC' ? 'sp-lamc' : 'sp-pending';
           return `<tr>
         <td class="check-col"><input type="checkbox" class="row-check" ${selectedIds.has(String(rowId)) ? 'checked' : ''} onchange="toggleRowSelection('${rowId}',this.checked)"/></td>
+        <td class="mono" style="color:var(--muted);">${(currentPage - 1) * perPage + i + 1}</td>
         <td style="font-size:11px;color:var(--soft);">${fmtDate(s.entryDate)}</td>
+        <td><button class="btn-xs est" onclick="openEstModal('${rowId}')" title="Update">&#9999;&#65039;</button></td>
         <td style="font-weight:600;color:var(--accent2);">${esc(s.scReNo || '-')}</td>
         <td>${esc(s.scEng || '-')}</td>
         <td class="mono" style="color:var(--accent);">${esc(s.frnNo || '-')}</td>
-        <td><span class="region-tag">${esc(s.branch || s.reg || '-')}</span></td>
-        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">${esc(s.eng || '-')}</td>
-        <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">${esc(s.custName || s.customer || '-')}</td>
-        <td><span class="s-pill ${unitClass}">${esc(s.unitSts || '-')}</span></td>
-        <td style="font-weight:600;color:var(--accent2);">${esc(s.model || '-')}</td>
-        <td>${esc(s.partNo || '-')}</td>
-        <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">${esc(s.defMod || '-')}</td>
         <td><span class="gir-badge">${esc(s.defGir || '-')}</span></td>
+        <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">${esc(s.defMod || '-')}</td>
+        <td class="mono">${esc(s.unitSl || '-')}</td>
+        <td>${esc(s.partNo || '-')}</td>
+        <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">${esc(s.custName || s.customer || '-')}</td>
+        <td style="font-weight:600;color:var(--accent2);">${esc(s.model || '-')}</td>
+        <td><span class="s-pill ${unitClass}">${esc(s.unitSts || '-')}</span></td>
+        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">${esc(s.eng || '-')}</td>
+        <td><span class="region-tag">${esc(s.branch || s.reg || '-')}</span></td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--soft);" title="${esc(s.bscon || '-')}">${esc(s.bscon || '-')}</td>
         <td style="font-weight:600;color:var(--accent2);">${s.pdOb} days</td>
         <td>${renderRepairStateButton(rowId, !!s.rtobSent, !!s.rtobCompleted, 'RT OB')}</td>
+        <td style="color:var(--muted);">-</td>
+        <td style="color:var(--muted);">-</td>
       </tr>`;
         }).join('');
       }

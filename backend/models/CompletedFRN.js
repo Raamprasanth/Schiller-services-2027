@@ -25,11 +25,13 @@ const CompletedFRNSchema = new mongoose.Schema(
     // ✅ Removed strict enum — EmpFRN stores branch names like
     //    "Chennai HQ", "Mumbai HQ" which don't match the old enum list.
     region:     { type: String, trim: true, default: '' },
+    branch:     { type: String, trim: true, default: '' },
 
     eng:        { type: String, trim: true, default: '' },
     engineer:   { type: String, trim: true, default: '' },
     customer:   { type: String, trim: true, default: '' },
     model:      { type: String, trim: true, default: '' },
+    unitSl:     { type: String, trim: true, default: '' },
 
     // ✅ Removed strict enum — kept common values but allow any string
     //    so branch-level unit status values don't break the save.
@@ -38,6 +40,7 @@ const CompletedFRNSchema = new mongoose.Schema(
 
     defMod:     { type: String, trim: true, default: '' },
     defGir:     { type: String, trim: true, default: '' },
+    bscon:      { type: String, trim: true, default: '' },
 
     // ── Repair / update details ───────────────────────────
     raEng:        { type: String, trim: true, default: '' },
