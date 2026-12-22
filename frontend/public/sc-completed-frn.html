@@ -524,7 +524,7 @@ function applyFilters(){
 
 function sortBy(k){
   if(sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = -1; }
-  sortArr(); renderExternalHeader(); renderTable();
+  sortArr(); currentPage = 1; renderExternalHeader(); renderTable();
 }
 
 function sortArr(){

@@ -615,7 +615,7 @@ function applyFilters() {
 
 function sortBy(key) {
   if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = -1; }
-  sortArr(); renderTable();
+  sortArr(); currentPage = 1; renderTable();
 }
 function sortArr() {
   filtered.sort((a, b) => {

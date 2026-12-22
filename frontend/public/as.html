@@ -482,7 +482,7 @@ function applyFilters() {
   sortArr(); currentPage = 1; renderTable();
 }
 
-function sortBy(key) { if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = -1; } sortArr(); renderTable(); }
+function sortBy(key) { if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = -1; } sortArr(); currentPage = 1; renderTable(); }
 function sortArr() { filtered.sort((a,b) => { const av=a[sortKey]??'',bv=b[sortKey]??''; if(typeof av==='number'&&typeof bv==='number')return(av-bv)*sortDir; return String(av).toLowerCase()<String(bv).toLowerCase()?-sortDir:String(av).toLowerCase()>String(bv).toLowerCase()?sortDir:0; }); }
 
 function statusPill(s) {

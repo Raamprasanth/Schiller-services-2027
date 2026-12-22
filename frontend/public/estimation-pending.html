@@ -847,7 +847,7 @@ function applyFilters(){
   sortArr(); currentPage=1; renderTable();
 }
 
-function sortBy(k){ if(sortKey===k) sortDir*=-1; else{sortKey=k;sortDir=-1;} sortArr(); renderTable(); }
+function sortBy(k){ if(sortKey===k) sortDir*=-1; else{sortKey=k;sortDir=-1;} sortArr(); currentPage = 1; renderTable(); }
 function sortArr(){
   filtered.sort((a,b)=>{
     if(sortKey==='pdEst'||sortKey==='estAmount') return ((a[sortKey]||0)-(b[sortKey]||0))*sortDir;

@@ -599,7 +599,7 @@ function applyFilters(){
   sortArr(); currentPage=1; renderTable();
 }
 
-function sortBy(k){if(sortKey===k) sortDir*=-1; else{sortKey=k;sortDir=1;} sortArr(); renderTable();}
+function sortBy(k){if(sortKey===k) sortDir*=-1; else{sortKey=k;sortDir=1;} sortArr(); currentPage = 1; renderTable();}
 function sortArr(){filtered.sort((a,b)=>{const av=String(a[sortKey]||'').toLowerCase(),bv=String(b[sortKey]||'').toLowerCase();return av<bv?-sortDir:av>bv?sortDir:0;});}
 
 const RT_CLASS={all:'rt-all',dispatchlist:'rt-dispatch',scraplist:'rt-scrap',stocklist:'rt-stock','prf/ob_completed':'rt-prf'};

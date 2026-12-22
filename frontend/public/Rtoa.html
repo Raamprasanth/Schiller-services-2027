@@ -417,7 +417,7 @@ function applyFilters(){
   updateStats();
 }
 
-function sortBy(col){ if(sortCol === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc'; else { sortCol = col; sortDir = 'asc'; } renderTable(); }
+function sortBy(col){ if(sortCol === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc'; else { sortCol = col; sortDir = 'asc'; } currentPage = 1; renderTable(); }
 function updateStats(){
   const open = allData.filter(d => String(d.status || '').toLowerCase() === 'open').length;
   const inProg = allData.filter(d => String(d.status || '').toLowerCase() === 'in progress').length;
