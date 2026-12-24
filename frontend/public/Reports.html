@@ -3087,7 +3087,8 @@ async function fetchCommercialData(usePeriod = false) {
     for (const div of divisions) {
       if (div.toUpperCase() === 'UNKNOWN') continue;
       if (selectedDiv === 'consolidated' && div !== 'ALL DIVISIONS') continue;
-      if (selectedDiv !== 'consolidated' && selectedDiv && selectedDiv !== 'all' && selectedDiv !== div) continue;
+      const normSel = selectedDiv ? (selectedDiv.toUpperCase() === 'SAG' ? 'SCHILLER AG' : selectedDiv.toUpperCase()) : '';
+      if (selectedDiv !== 'consolidated' && selectedDiv && selectedDiv !== 'all' && normSel !== div.toUpperCase()) continue;
       hasData = true;
       const metrics = d.data[div];
       reportHtml += `<div style="margin-bottom:30px; page-break-inside: avoid;">

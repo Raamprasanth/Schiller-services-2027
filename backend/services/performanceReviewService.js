@@ -10,11 +10,18 @@ const Scrap = require('../models/Scrap');
 const Employee = require('../models/Employee');
 const Division = require('../models/Division');
 const EPrfOb = require('../models/EPrfOb');
+const ScPrfOb = require('../models/ScPrfOb');
 const Ecr = require('../models/Ecr');
+const ACr = require('../models/ACr');
 const FqcNonsaleable = require('../models/FqcNonsaleable');
 const FqcNonSaleableFs = require('../models/FqcNonSaleableFs');
+const EmpNonSaleable = require('../models/EmpNonSaleable');
+const EmpSaleable = require('../models/EmpSaleable');
+const Ans = require('../models/Ans');
 const Bir = require('../models/Bir');
 const ClosedBir = require('../models/ClosedBir');
+const PtBir = require('../models/PtBir');
+const PtClosedBir = require('../models/PtClosedBir');
 const TrackerSubmission = require('../models/TrackerSubmission');
 const User = require('../models/User');
 const Ecall = require('../models/Ecall');
@@ -36,6 +43,39 @@ function normalizeUpper(value) {
 
 function safeRegex(value) {
   return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const DIVISION_ALIAS_GROUPS = [
+  ['SCHILLER AG', 'SAG', 'SCHILLER-AG'],
+  ['MONITORS', 'PATIENT MONITORS', 'PATIENT MONITOR'],
+];
+
+function canonicalDivisionKey(value) {
+  const upper = normalizeUpper(value).replace(/\s+/g, ' ');
+  if (!upper) return '';
+  for (const group of DIVISION_ALIAS_GROUPS) {
+    if (group.includes(upper)) return group[0];
+  }
+  return upper;
+}
+
+function divisionAliasList(value) {
+  const upper = normalizeUpper(value).replace(/\s+/g, ' ');
+  if (!upper) return [];
+  for (const group of DIVISION_ALIAS_GROUPS) {
+    if (group.includes(upper)) return group;
+  }
+  return [upper];
+}
+
+function divisionRegexList(value) {
+  return divisionAliasList(value).map(alias => new RegExp('^\\s*' + safeRegex(alias) + '\\s*$', 'i'));
+}
+
+function divisionMatches(actual, expected) {
+  const expectedKey = canonicalDivisionKey(expected);
+  if (!expectedKey) return false;
+  return canonicalDivisionKey(actual) === expectedKey;
 }
 
 function parseAnyDate(value, fallback = null) {
@@ -609,10 +649,10 @@ function buildReportDefinitions(year, month) {
 }
 
 async function getRealTrackerMetrics(scope, divisionName, employeeName, monthInfo) {
-  const reportDefs = buildReportDefinitions(monthInfo.year, monthInfo.month);
+  const effectiveMonth = monthInfo.month || (monthInfo.start.getUTCMonth() + 1);
+  const reportDefs = buildReportDefinitions(monthInfo.year, effectiveMonth);
   
   let empCount = 0;
-  const escapeRegex = (s) => (s || '').replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
   let matchQuery = {};
   if (monthInfo.monthKey.includes(':')) {
     const monthStartKey = localDateKey(monthInfo.start);
@@ -624,16 +664,17 @@ async function getRealTrackerMetrics(scope, divisionName, employeeName, monthInf
 
   if (scope === 'division') {
     const Employee = require('../models/Employee');
-    const divRegex = new RegExp('^' + escapeRegex(divisionName) + '$', 'i');
-    empCount = await Employee.countDocuments({ role: 'employee', division: divRegex });
-    matchQuery.division = divRegex;
+    const divRegexes = divisionRegexList(divisionName);
+    const divFilter = divRegexes.length > 1 ? { $in: divRegexes } : divRegexes[0];
+    empCount = await Employee.countDocuments({ role: 'employee', division: divFilter });
+    matchQuery.division = divFilter;
   } else {
     empCount = 1;
     const Employee = require('../models/Employee');
     const empDoc = await Employee.findOne({ name: employeeName, role: 'employee' }).lean();
     if (empDoc) {
-      const divRegex = new RegExp('^' + escapeRegex(empDoc.division) + '$', 'i');
-      matchQuery.division = divRegex;
+      const divRegexes = divisionRegexList(empDoc.division);
+      matchQuery.division = divRegexes.length > 1 ? { $in: divRegexes } : divRegexes[0];
     } else {
       empCount = 0; // Employee not found
     }
@@ -983,9 +1024,10 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
     return await getAllEmployeesPerformanceData({ monthInfo, selectedDivision });
   }
 
-  const divRegex = selectedDivision ? new RegExp('^' + safeRegex(selectedDivision) + '$', 'i') : null;
+  const divAliasRegexes = selectedDivision ? divisionRegexList(selectedDivision) : [];
+  const divStringFilter = divAliasRegexes.length > 1 ? { $in: divAliasRegexes } : divAliasRegexes[0];
   const matchingDivObjectIds = (options.divisions || [])
-    .filter((item) => normalizeUpper(item.name) === normalizeUpper(selectedDivision))
+    .filter((item) => divisionMatches(item.name, selectedDivision))
     .map((item) => item.id)
     .filter((id) => mongoose.Types.ObjectId.isValid(id))
     .map((id) => new mongoose.Types.ObjectId(id));
@@ -994,7 +1036,7 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
   if (scope === 'division' && selectedDivision) {
     const serviceOrList = [
       ...(matchingDivObjectIds.length ? [{ division: { $in: matchingDivObjectIds } }] : []),
-      ...(divRegex ? [{ divisionName: divRegex }] : []),
+      ...(divStringFilter ? [{ divisionName: divStringFilter }, { division: divStringFilter }] : []),
     ];
     serviceQuery = serviceOrList.length === 1 ? serviceOrList[0] : (serviceOrList.length > 1 ? { $or: serviceOrList } : {});
   } else if (employee) {
@@ -1008,7 +1050,7 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
   const baseServices = services.filter((record) => {
     const recordDate = parseAnyDate(record.entryDate, record.createdAt);
     if (!isDateInRange(recordDate, monthInfo.start, monthInfo.end)) return false;
-    if (scope === 'division') return normalizeDivisionName(record, divisionLookup) === normalizeUpper(selectedDivision);
+    if (scope === 'division') return divisionMatches(normalizeDivisionName(record, divisionLookup), selectedDivision);
     return matchesEmployee(record, employee);
   });
 
@@ -1018,17 +1060,25 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
   const relatedFilter = serviceIds.length ? { serviceId: { $in: serviceIds } } : { _id: null };
 
   let divQueryFilter = {};
+  let stringDivQueryFilter = {};
   if (scope === 'division' && selectedDivision) {
+    const stringOrList = divStringFilter ? [{ division: divStringFilter }, { divisionName: divStringFilter }, { region: divStringFilter }] : [];
+    stringDivQueryFilter = stringOrList.length === 1 ? stringOrList[0] : (stringOrList.length > 1 ? { $or: stringOrList } : {});
     const divOrList = [
       ...(serviceIds.length ? [{ serviceId: { $in: serviceIds } }] : []),
       ...(matchingDivObjectIds.length ? [{ division: { $in: matchingDivObjectIds } }] : []),
-      ...(divRegex ? [{ divisionName: divRegex }, { region: divRegex }] : []),
+      ...(divStringFilter ? [{ division: divStringFilter }, { divisionName: divStringFilter }, { region: divStringFilter }] : []),
     ];
     divQueryFilter = divOrList.length === 1 ? divOrList[0] : (divOrList.length > 1 ? { $or: divOrList } : {});
   }
 
   const empRegex = employee ? new RegExp(`^${safeRegex(employee)}$`, 'i') : null;
-  const [empFrnDocs, empObPendingDocs, underRepairDocs, estimationDocs, completedDocs, scCompletedDocs, scrapDocs, eprfobDocs, ecrDocs, fqcNonsaleableDocs, fqcNonSaleableFsDocs, birDocs, closedBirDocs] = await Promise.all([
+  const [
+    empFrnDocs, empObPendingDocs, underRepairDocs, estimationDocs, completedDocs, scCompletedDocs, scrapDocs,
+    eprfobDocs, scPrfObDocs, ecrDocs, acrDocs,
+    fqcNonsaleableDocs, fqcNonSaleableFsDocs, empNonSaleableDocs, empSaleableDocs, ansDocs,
+    birDocs, closedBirDocs, ptBirDocs, ptClosedBirDocs
+  ] = await Promise.all([
     EmpFRN.find(scope === 'division' ? divQueryFilter : { $or: [{ submittedBy: empRegex }, { scEng: empRegex }, { eng: empRegex }, { raEng: empRegex }] }).populate('division', 'name').lean(),
     EmpOBPending.find(scope === 'division' ? divQueryFilter : { $or: [{ employeeName: empRegex }, { submittedBy: empRegex }, { scEng: empRegex }, { eng: empRegex }] }).lean(),
     UnderRepair.find(scope === 'division' ? divQueryFilter : { $or: [{ engineer: empRegex }, { scEng: empRegex }, { raEng: empRegex }] }).lean(),
@@ -1036,12 +1086,19 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
     CompletedFRN.find(scope === 'division' ? divQueryFilter : { $or: [{ closedBy: empRegex }, { scEng: empRegex }, { eng: empRegex }, { raEng: empRegex }] }).lean(),
     SCCompletedFRN.find(relatedFilter).lean(),
     Scrap.find(scope === 'division' ? divQueryFilter : { $or: [{ addedBy: empRegex }, { scEng: empRegex }, { engineer: empRegex }] }).lean(),
-    EPrfOb.find(scope === 'division' ? divQueryFilter : { engineer: empRegex }).lean(),
-    Ecr.find().lean(),
-    FqcNonsaleable.find(scope === 'division' ? divQueryFilter : { $or: [{ engineer: empRegex }, { scEngineer: empRegex }] }).lean(),
-    FqcNonSaleableFs.find().lean(),
-    Bir.find(scope === 'division' ? divQueryFilter : { $or: [{ engineer: empRegex }, { scEngineer: empRegex }] }).lean(),
-    ClosedBir.find().lean(),
+    EPrfOb.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ eng: empRegex }, { scEng: empRegex }] }).lean(),
+    ScPrfOb.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ eng: empRegex }, { scEng: empRegex }] }).lean(),
+    Ecr.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ eng: empRegex }, { scEng: empRegex }] }).lean(),
+    ACr.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ eng: empRegex }, { scEng: empRegex }] }).lean(),
+    FqcNonsaleable.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ engineer: empRegex }, { scEngineer: empRegex }] }).lean(),
+    FqcNonSaleableFs.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ engineer: empRegex }, { scEngineer: empRegex }] }).lean(),
+    EmpNonSaleable.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ engineer: empRegex }, { scEngineer: empRegex }] }).lean(),
+    EmpSaleable.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ engineer: empRegex }, { scEngineer: empRegex }] }).lean(),
+    Ans.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ engineer: empRegex }, { scEngineer: empRegex }] }).lean(),
+    Bir.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ scEngineer: empRegex }, { psEngineer: empRegex }] }).lean(),
+    ClosedBir.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ scEngineer: empRegex }, { psEngineer: empRegex }] }).lean(),
+    PtBir.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ scEngineer: empRegex }, { psEngineer: empRegex }] }).lean(),
+    PtClosedBir.find(scope === 'division' ? stringDivQueryFilter : { $or: [{ scEngineer: empRegex }, { psEngineer: empRegex }] }).lean(),
   ]);
 
   const baseServiceIdSet = new Set(baseServiceIds);
@@ -1049,11 +1106,11 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
     const serviceId = String(record?.serviceId || '');
     const linkedService = serviceId ? serviceById.get(serviceId) : null;
     if (scope === 'division') {
-      if (linkedService && normalizeDivisionName(linkedService, divisionLookup) === normalizeUpper(selectedDivision)) return true;
+      if (linkedService && divisionMatches(normalizeDivisionName(linkedService, divisionLookup), selectedDivision)) return true;
       if (serviceId && baseServiceIdSet.has(serviceId)) return true;
       const recordDivision = normalizeDivisionName(record, divisionLookup);
       const fallbackDivision = normalizeUpper(record?.divisionName || record?.division || record?.region || '');
-      return recordDivision === normalizeUpper(selectedDivision) || fallbackDivision === normalizeUpper(selectedDivision);
+      return divisionMatches(recordDivision, selectedDivision) || divisionMatches(fallbackDivision, selectedDivision);
     }
     return matchesEmployee(record, employee) ||
       (linkedService && matchesEmployee(linkedService, employee)) ||
@@ -1097,7 +1154,7 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
     if (!isDateInRange(recordDate, monthInfo.start, monthInfo.end)) return false;
     if (scope === 'division') {
       const serviceDivision = normalizeUpper(record.division || record.region || '');
-      return serviceDivision === normalizeUpper(selectedDivision);
+      return divisionMatches(serviceDivision, selectedDivision);
     }
     return true;
   });
@@ -1126,9 +1183,165 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
   const pendingFrnRows = empFrnDocs.filter((record) => inSelectedMonth(record, ['entryDate', 'createdAt']) && recordInScope(record));
   const obPendingRows = empObPendingDocs.filter((record) => inSelectedMonth(record, ['entryDate', 'createdAt']) && recordInScope(record));
   const underRepairRows = filteredUnderRepair.filter((record) => !isSupplierWarrantyUnderRepair(record));
-  const toSoRows = eprfobDocs.filter((record) => ['TO', 'SO'].includes(normalizeUpper(record.type)) && inSelectedMonth(record, ['entryDate', 'raisedDate', 'createdAt']) && recordInScope(record));
-  const nonSaleableRows = fqcNonsaleableDocs.filter((record) => inSelectedMonth(record, ['entryDate', 'fqcInDate', 'createdAt']) && recordInScope(record));
-  const birListRows = birDocs.filter((record) => inSelectedMonth(record, ['unitInwardDate', 'fqcInwardDate', 'createdAt']) && recordInScope(record));
+
+  const buildMergedToSoItems = () => {
+    const byKey = new Map();
+    const eprfobById = new Map();
+    const scById = new Map();
+    const naturalKey = (doc) => {
+      const ref = normalizeUpper(doc?.refNo);
+      if (!ref) return '';
+      return [
+        canonicalDivisionKey(doc?.division),
+        normalizeUpper(doc?.type),
+        ref,
+      ].join('|');
+    };
+    const ensureBucket = (key, doc) => {
+      const nat = naturalKey(doc);
+      if (nat && byKey.has('nat:' + nat)) return byKey.get('nat:' + nat);
+      if (key && byKey.has(key)) return byKey.get(key);
+      const bucket = { sc: null, emp: null, ecr: null, acr: null };
+      if (key) byKey.set(key, bucket);
+      if (nat) byKey.set('nat:' + nat, bucket);
+      return bucket;
+    };
+
+    for (const sc of scPrfObDocs) {
+      if (!['TO', 'SO'].includes(normalizeUpper(sc.type)) || !recordInScope(sc)) continue;
+      const bucket = ensureBucket('sc:' + String(sc._id), sc);
+      bucket.sc = sc;
+      scById.set(String(sc._id), bucket);
+    }
+    for (const emp of eprfobDocs) {
+      if (!['TO', 'SO'].includes(normalizeUpper(emp.type)) || !recordInScope(emp)) continue;
+      const linkedBucket = emp.sourceScPrfObId ? scById.get(String(emp.sourceScPrfObId)) : null;
+      const bucket = linkedBucket || ensureBucket('emp:' + String(emp._id), emp);
+      bucket.emp = emp;
+      eprfobById.set(String(emp._id), bucket);
+    }
+    for (const ecr of ecrDocs) {
+      if (!['TO', 'SO'].includes(normalizeUpper(ecr.type)) || !recordInScope(ecr)) continue;
+      const linkedBucket = ecr.sourceEPrfObId ? eprfobById.get(String(ecr.sourceEPrfObId)) : null;
+      const bucket = linkedBucket || ensureBucket('ecr:' + String(ecr._id), ecr);
+      bucket.ecr = ecr;
+    }
+    for (const acr of acrDocs) {
+      if (!['TO', 'SO'].includes(normalizeUpper(acr.type)) || !recordInScope(acr)) continue;
+      const bucket = ensureBucket('acr:' + String(acr._id), acr);
+      if (!bucket.acr) bucket.acr = acr;
+    }
+
+    const uniqueBuckets = [...new Set(byKey.values())];
+    return uniqueBuckets.map(({ sc, emp, ecr, acr }) => {
+      const startDate = firstDate(
+        sc?.entryDate, emp?.entryDate, ecr?.entryDate, acr?.entryDate,
+        sc?.raisedDate, emp?.raisedDate, ecr?.raisedDate, acr?.raisedDate,
+        sc?.createdAt, emp?.createdAt, ecr?.createdAt, acr?.createdAt
+      );
+      const empClosed = emp && ['CLOSED', 'COMPLETED'].includes(normalizeUpper(emp.status));
+      const scClosed = sc && ['CLOSED', 'COMPLETED'].includes(normalizeUpper(sc.status));
+      const isClosed = Boolean(ecr || acr || empClosed || scClosed);
+      const endDate = isClosed ? firstDate(
+        ecr?.executedDate, ecr?.sparesReceivedAtSvc, ecr?.receivedDate,
+        acr?.executedDate, acr?.sparesReceivedAtSvc, acr?.receivedDate,
+        empClosed ? emp.executedDate : null, empClosed ? emp.sparesReceivedAtSvc : null, empClosed ? emp.receivedDate : null,
+        scClosed ? sc.executedDate : null, scClosed ? sc.sparesReceivedAtSvc : null, scClosed ? sc.receivedDate : null,
+        ecr?.updatedAt, ecr?.createdAt, acr?.updatedAt, acr?.createdAt,
+        empClosed ? emp.updatedAt : null, scClosed ? sc.updatedAt : null
+      ) : null;
+      return { startDate, endDate, isClosed };
+    });
+  };
+
+  const buildMergedNonSaleableItems = () => {
+    const byKey = new Map();
+    const nsKey = (doc) => {
+      const sn = normalizeUpper(doc?.modelSn);
+      const model = normalizeUpper(doc?.model);
+      if (sn) return 'sn:' + [canonicalDivisionKey(doc?.division), sn, model].join('|');
+      return 'id:' + String(doc?._id || Math.random());
+    };
+    const ensureBucket = (doc) => {
+      const key = nsKey(doc);
+      if (!byKey.has(key)) byKey.set(key, { open: null, closed: null });
+      return byKey.get(key);
+    };
+    for (const open of [...fqcNonsaleableDocs, ...empNonSaleableDocs, ...ansDocs]) {
+      if (!recordInScope(open)) continue;
+      const bucket = ensureBucket(open);
+      if (!bucket.open) bucket.open = open;
+    }
+    for (const closed of [...fqcNonSaleableFsDocs, ...empSaleableDocs]) {
+      if (!recordInScope(closed)) continue;
+      const bucket = ensureBucket(closed);
+      if (!bucket.closed) bucket.closed = closed;
+    }
+    return [...byKey.values()].map(({ open, closed }) => {
+      const startDate = firstDate(
+        open?.entryDate, open?.fqcInDate,
+        closed?.entryDate, closed?.fqcInwardDate, closed?.fqcInDate,
+        open?.createdAt, closed?.createdAt
+      );
+      const openClosed = open && ['CLOSED', 'COMPLETED'].includes(normalizeUpper(open.status));
+      const isClosed = Boolean(closed || openClosed);
+      const endDate = isClosed ? firstDate(
+        closed?.entryDate, closed?.fqcInwardDate, closed?.repShipDate, closed?.shipDateFqc,
+        closed?.shipFqcDate, closed?.updatedAt, closed?.createdAt,
+        openClosed ? open.repShipDate : null, openClosed ? open.shipFqcDate : null, openClosed ? open.updatedAt : null
+      ) : null;
+      return { startDate, endDate, isClosed };
+    });
+  };
+
+  const buildMergedBirItems = () => {
+    const byKey = new Map();
+    const birKey = (doc) => {
+      const ref = normalizeUpper(doc?.birRef || doc?.birRefNo);
+      if (ref) return 'ref:' + ref;
+      const ser = normalizeUpper(doc?.serial);
+      const model = normalizeUpper(doc?.model);
+      if (ser || model) return 'sm:' + [canonicalDivisionKey(doc?.division), ser, model].join('|');
+      return 'id:' + String(doc?._id || Math.random());
+    };
+    const ensureBucket = (doc) => {
+      const key = birKey(doc);
+      if (!byKey.has(key)) byKey.set(key, { open: null, closed: null });
+      return byKey.get(key);
+    };
+    for (const open of [...birDocs, ...ptBirDocs]) {
+      if (!recordInScope(open)) continue;
+      const bucket = ensureBucket(open);
+      if (!bucket.open) bucket.open = open;
+    }
+    for (const closed of [...closedBirDocs, ...ptClosedBirDocs]) {
+      if (!recordInScope(closed)) continue;
+      const bucket = ensureBucket(closed);
+      if (!bucket.closed) bucket.closed = closed;
+    }
+    return [...byKey.values()].map(({ open, closed }) => {
+      const startDate = firstDate(
+        open?.unitInwardDate, open?.fqcInwardDate,
+        closed?.unitInwardDate, closed?.fqcInwardDate,
+        open?.createdAt, closed?.createdAt
+      );
+      const openClosed = open && ['APPROVED', 'CLOSED'].includes(normalizeUpper(open.status));
+      const isClosed = Boolean(closed || openClosed);
+      const endDate = isClosed ? firstDate(
+        closed?.tsVerificationDate, closed?.approvedDate, closed?.updatedAt, closed?.createdAt,
+        openClosed ? open.tsVerificationDate : null, openClosed ? open.approvedDate : null, openClosed ? open.updatedAt : null
+      ) : null;
+      return { startDate, endDate, isClosed };
+    });
+  };
+
+  const mergedToSoItems = buildMergedToSoItems();
+  const mergedNonSaleableItems = buildMergedNonSaleableItems();
+  const mergedBirItems = buildMergedBirItems();
+
+  const toSoRows = mergedToSoItems.filter((item) => isDateInRange(item.startDate, monthInfo.start, monthInfo.end));
+  const nonSaleableRows = mergedNonSaleableItems.filter((item) => isDateInRange(item.startDate, monthInfo.start, monthInfo.end));
+  const birListRows = mergedBirItems.filter((item) => isDateInRange(item.startDate, monthInfo.start, monthInfo.end));
 
   const countWithinTarget = (records, targetDays) => records.filter((record) => {
     const endDate = terminalDateForService(record, related);
@@ -1211,41 +1424,18 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
     return days !== null && days <= 3;
   }).length;
 
-  const toSoWithin = toSoRows.filter((record) => {
-    const startDate = firstDate(record.entryDate, record.raisedDate, record.createdAt);
-    const ecrMatch = firstByMatcher(
-      ecrDocs,
-      (doc) => String(doc.sourceEPrfObId || '') === String(record._id || '') ||
-        (normalizeUpper(doc.refNo) === normalizeUpper(record.refNo) && normalizeUpper(doc.type) === normalizeUpper(record.type) && normalizeUpper(doc.division) === normalizeUpper(record.division)),
-      (doc) => firstDate(doc.executedDate, doc.receivedDate, doc.createdAt)
-    );
-    const endDate = firstDate(ecrMatch?.executedDate, ecrMatch?.receivedDate, ecrMatch?.createdAt);
-    const days = diffDays(startDate, endDate);
+  const toSoWithin = toSoRows.filter((item) => {
+    const days = diffDays(item.startDate, item.endDate);
     return days !== null && days <= 3;
   }).length;
 
-  const nonSaleableWithin = nonSaleableRows.filter((record) => {
-    const startDate = firstDate(record.entryDate, record.fqcInDate, record.createdAt);
-    const fsMatch = firstByMatcher(
-      fqcNonSaleableFsDocs,
-      (doc) => normalizeUpper(doc.modelSn) === normalizeUpper(record.modelSn) && (!record.division || normalizeUpper(doc.division) === normalizeUpper(record.division)),
-      (doc) => firstDate(doc.entryDate, doc.fqcInwardDate, doc.updatedAt, doc.createdAt)
-    );
-    const endDate = firstDate(fsMatch?.entryDate, fsMatch?.fqcInwardDate, fsMatch?.updatedAt, fsMatch?.createdAt);
-    const days = diffDays(startDate, endDate);
+  const nonSaleableWithin = nonSaleableRows.filter((item) => {
+    const days = diffDays(item.startDate, item.endDate);
     return days !== null && days <= 5;
   }).length;
 
-  const birWithin = birListRows.filter((record) => {
-    const startDate = firstDate(record.unitInwardDate, record.fqcInwardDate, record.createdAt);
-    const closedMatch = firstByMatcher(
-      closedBirDocs,
-      (doc) => (normalizeUpper(doc.birRef) && normalizeUpper(doc.birRef) === normalizeUpper(record.birRef)) ||
-        (normalizeUpper(doc.serial) && normalizeUpper(doc.serial) === normalizeUpper(record.serial) && normalizeUpper(doc.model) === normalizeUpper(record.model)),
-      (doc) => firstDate(doc.approvedDate, doc.createdAt)
-    );
-    const endDate = firstDate(closedMatch?.approvedDate, closedMatch?.createdAt);
-    const days = diffDays(startDate, endDate);
+  const birWithin = birListRows.filter((item) => {
+    const days = diffDays(item.startDate, item.endDate);
     return days !== null && days <= 5;
   }).length;
 
@@ -1283,13 +1473,14 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
     row15 = makeActivityRow('No of FRN entered on the same day', frnEligible.length, sameDayCount);
   }
 
-  const previousMonthDate = new Date(Date.UTC(monthInfo.year, monthInfo.month - 2, 1));
+  const baseMonthNum = monthInfo.month || (monthInfo.start.getUTCMonth() + 1);
+  const previousMonthDate = new Date(Date.UTC(monthInfo.year, baseMonthNum - 2, 1));
   const previousMonth = `${previousMonthDate.getUTCFullYear()}-${String(previousMonthDate.getUTCMonth() + 1).padStart(2, '0')}`;
   const previousMonthInfo = monthParts(previousMonth);
   const previousServices = services.filter((record) => {
     const recordDate = parseAnyDate(record.entryDate, record.createdAt);
     if (!isDateInRange(recordDate, previousMonthInfo.start, previousMonthInfo.end)) return false;
-    if (scope === 'division') return normalizeDivisionName(record, divisionLookup) === normalizeUpper(selectedDivision);
+    if (scope === 'division') return divisionMatches(normalizeDivisionName(record, divisionLookup), selectedDivision);
     return matchesEmployee(record, employee);
   });
 
@@ -1318,7 +1509,7 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
     if (!isDateInRange(recordDate, previousMonthInfo.start, previousMonthInfo.end)) return false;
     if (scope === 'division') {
       const serviceDivision = normalizeUpper(record.division || record.region || '');
-      return serviceDivision === normalizeUpper(selectedDivision);
+      return divisionMatches(serviceDivision, selectedDivision);
     }
     return true;
   });
@@ -1326,17 +1517,10 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
   const previousIwCamcStock = previousServices.filter((record) => ['IW', 'CAMC', 'STOCK'].includes(normalizeUpper(record.unitSts)));
   const previousPendingFrnCon = previousIwCamcStock.filter(isConsumable);
   const previousPendingFrnNonCon = previousIwCamcStock.filter((record) => !isConsumable(record));
-  const previousBirRows = previousServices.filter((record) => isBirRecord(record));
+  const previousBirRows = mergedBirItems.filter((item) => isDateInRange(item.startDate, previousMonthInfo.start, previousMonthInfo.end));
 
-  // Previous month TO/SO rows (eprfob docs in previous month scope)
-  const previousToSoRows = eprfobDocs.filter((record) =>
-    ['TO', 'SO'].includes(normalizeUpper(record.type)) &&
-    (() => {
-      const recordDate = parseAnyDate(record.entryDate || record.raisedDate || record.createdAt);
-      return isDateInRange(recordDate, previousMonthInfo.start, previousMonthInfo.end);
-    })() &&
-    recordInScope(record)
-  );
+  // Previous month TO/SO rows (merged ScPrfOb + EPrfOb + Ecr + ACr in previous month scope)
+  const previousToSoRows = mergedToSoItems.filter((item) => isDateInRange(item.startDate, previousMonthInfo.start, previousMonthInfo.end));
 
   // Previous month OB Pending (Estimation) rows scoped to previous month services
   const previousObPendingRows = empObPendingDocs.filter((record) => {
@@ -1345,10 +1529,7 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
   });
 
   // Previous month Non-Saleable rows
-  const previousNonSaleableRows = fqcNonsaleableDocs.filter((record) => {
-    const recordDate = parseAnyDate(record.entryDate || record.fqcInDate || record.createdAt);
-    return isDateInRange(recordDate, previousMonthInfo.start, previousMonthInfo.end) && recordInScope(record);
-  });
+  const previousNonSaleableRows = mergedNonSaleableItems.filter((item) => isDateInRange(item.startDate, previousMonthInfo.start, previousMonthInfo.end));
 
   const previousUnderRepairRows = previousUnderRepair.filter((record) => !isSupplierWarrantyUnderRepair(record));
 
@@ -1377,30 +1558,18 @@ async function getPerformanceReviewData({ scope, month, division, employee }) {
       return days !== null && days <= 3;
     }).length,
     (rows) => countUnderRepairWithinTarget(rows, 8), // [3] Under Repair
-    (rows) => rows.filter((record) => {              // [4] TO/SO
-      const startDate = firstDate(record.entryDate, record.raisedDate, record.createdAt);
-      const ecrMatch = firstByMatcher(
-        ecrDocs,
-        (doc) => String(doc.sourceEPrfObId || '') === String(record._id || '') ||
-          (normalizeUpper(doc.refNo) === normalizeUpper(record.refNo) && normalizeUpper(doc.type) === normalizeUpper(record.type) && normalizeUpper(doc.division) === normalizeUpper(record.division)),
-        (doc) => firstDate(doc.executedDate, doc.receivedDate, doc.createdAt)
-      );
-      const endDate = firstDate(ecrMatch?.executedDate, ecrMatch?.receivedDate, ecrMatch?.createdAt);
-      const days = diffDays(startDate, endDate);
+    (rows) => rows.filter((item) => {                // [4] TO/SO
+      const days = diffDays(item.startDate, item.endDate);
       return days !== null && days <= 3;
     }).length,
-    (rows) => rows.filter((record) => {              // [5] Non-Saleable
-      const startDate = firstDate(record.entryDate, record.fqcInDate, record.createdAt);
-      const fsMatch = firstByMatcher(
-        fqcNonSaleableFsDocs,
-        (doc) => normalizeUpper(doc.modelSn) === normalizeUpper(record.modelSn) && (!record.division || normalizeUpper(doc.division) === normalizeUpper(record.division)),
-        (doc) => firstDate(doc.entryDate, doc.fqcInwardDate, doc.updatedAt, doc.createdAt)
-      );
-      const endDate = firstDate(fsMatch?.entryDate, fsMatch?.fqcInwardDate, fsMatch?.updatedAt, fsMatch?.createdAt);
-      const days = diffDays(startDate, endDate);
+    (rows) => rows.filter((item) => {                // [5] Non-Saleable
+      const days = diffDays(item.startDate, item.endDate);
       return days !== null && days <= 5;
     }).length,
-    (rows) => countWithinTarget(rows, 5),            // [6] BIR list
+    (rows) => rows.filter((item) => {                // [6] BIR list
+      const days = diffDays(item.startDate, item.endDate);
+      return days !== null && days <= 5;
+    }).length,
     (rows) => rows.filter((record) => {              // [7] Estimation
       const startDate = firstDate(record.entryDate, record.createdAt);
       const estimationMatch = firstByServiceId(estimationDocs, record.serviceId);
@@ -1566,10 +1735,12 @@ async function getCommercialPerformanceData({ month }) {
 
   const Scrap = require('../models/Scrap');
 
-  const [allServices, allTodrs, allScPrfObs, allScSrs, allCdrs, allScraps] = await Promise.all([
+  const [allServices, allTodrs, allScPrfObs, allEPrfObs, allEcrs, allScSrs, allCdrs, allScraps] = await Promise.all([
     Service.find({}, 'entryDate frnDate division divisionName createdAt').populate('division', 'name').lean(),
     Ctodr.find({}, 'toRaisedDate sparesReceivedDate entryDate sourceId division createdAt').lean(),
-    ScPrfOb.find({}, 'entryDate sparesReceivedAtSvc raisedDate division createdAt').lean(),
+    ScPrfOb.find({}, 'entryDate sparesReceivedAtSvc raisedDate division type refNo createdAt').lean(),
+    EPrfOb.find({}, 'entryDate sparesReceivedAtSvc raisedDate division type refNo sourceScPrfObId createdAt').lean(),
+    Ecr.find({}, 'entryDate sparesReceivedAtSvc raisedDate executedDate division type refNo sourceEPrfObId createdAt').lean(),
     ScCsr.find({}, 'toRaisedDate sparesReceivedDate closeDate fromLocation toLocation division createdAt').lean(),
     Cdr.find({}, 'entryDate sparesReceivedDate sourceId division').lean(),
     Scrap.find({}, 'shipDateFromSc dcInvoiceDate awbDate division createdAt').lean(),
@@ -1584,7 +1755,51 @@ async function getCommercialPerformanceData({ month }) {
     return raisedDate && receivedDate && isDateInRange(entryDate, start, end);
   });
   
-  const scPrfObs = allScPrfObs.filter(p => isDateInRange(parseAnyDate(p.entryDate, p.createdAt), start, end));
+  // Merge ScPrfOb + EPrfOb + Ecr so TO/SO entries closed via EPrfOb/Ecr or ScPrfOb are all captured without double counting
+  const mergedComPrfMap = new Map();
+  const comScIdMap = new Map();
+  const comEmpIdMap = new Map();
+  const comNatKey = (doc) => {
+    const ref = normalizeUpper(doc?.refNo);
+    if (!ref) return '';
+    return [canonicalDivisionKey(doc?.division), normalizeUpper(doc?.type || 'TO'), ref].join('|');
+  };
+  for (const p of allScPrfObs) {
+    const rec = { ...p };
+    mergedComPrfMap.set('sc:' + String(p._id), rec);
+    comScIdMap.set(String(p._id), rec);
+    const nk = comNatKey(p);
+    if (nk) mergedComPrfMap.set('nat:' + nk, rec);
+  }
+  for (const ep of allEPrfObs) {
+    const nk = comNatKey(ep);
+    let rec = (ep.sourceScPrfObId && comScIdMap.get(String(ep.sourceScPrfObId))) || (nk && mergedComPrfMap.get('nat:' + nk));
+    if (rec) {
+      if (!rec.sparesReceivedAtSvc && ep.sparesReceivedAtSvc) rec.sparesReceivedAtSvc = ep.sparesReceivedAtSvc;
+      if (!rec.raisedDate && ep.raisedDate) rec.raisedDate = ep.raisedDate;
+      if (!rec.entryDate && ep.entryDate) rec.entryDate = ep.entryDate;
+    } else {
+      rec = { ...ep };
+      mergedComPrfMap.set('emp:' + String(ep._id), rec);
+      if (nk) mergedComPrfMap.set('nat:' + nk, rec);
+    }
+    comEmpIdMap.set(String(ep._id), rec);
+  }
+  for (const ec of allEcrs) {
+    const nk = comNatKey(ec);
+    let rec = (ec.sourceEPrfObId && comEmpIdMap.get(String(ec.sourceEPrfObId))) || (nk && mergedComPrfMap.get('nat:' + nk));
+    const receivedDateVal = ec.sparesReceivedAtSvc || ec.executedDate;
+    if (rec) {
+      if (!rec.sparesReceivedAtSvc && receivedDateVal) rec.sparesReceivedAtSvc = receivedDateVal;
+      if (!rec.raisedDate && ec.raisedDate) rec.raisedDate = ec.raisedDate;
+      if (!rec.entryDate && ec.entryDate) rec.entryDate = ec.entryDate;
+    } else {
+      rec = { ...ec, sparesReceivedAtSvc: receivedDateVal };
+      mergedComPrfMap.set('ecr:' + String(ec._id), rec);
+      if (nk) mergedComPrfMap.set('nat:' + nk, rec);
+    }
+  }
+  const scPrfObs = [...new Set(mergedComPrfMap.values())].filter(p => isDateInRange(parseAnyDate(p.entryDate, p.createdAt), start, end));
   
   const scSrs = allScSrs.filter(s => {
     const raisedDate = parseAnyDate(s.toRaisedDate);
@@ -1603,7 +1818,8 @@ async function getCommercialPerformanceData({ month }) {
 
   const divisionsMap = {};
   const ensureDivision = (div) => {
-    const d = String(div || 'Unknown').trim().replace(/\s+/g, ' ').toUpperCase();
+    const rawDiv = String(div || 'Unknown').trim().replace(/\s+/g, ' ').toUpperCase();
+    const d = rawDiv === 'UNKNOWN' ? 'UNKNOWN' : (canonicalDivisionKey(rawDiv) || rawDiv);
     if (!divisionsMap[d]) {
       divisionsMap[d] = {
         'FRN ( Inward - SVC )': { '< 1 day': 0, '1 to 2 days': 0, '> 2 days': 0, total: 0 },
