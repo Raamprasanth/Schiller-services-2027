@@ -478,7 +478,7 @@ function clearDates(){
 }
 
 function applyFilters(){
-  const q = document.getElementById('tbl-search').value.toLowerCase();
+  const q = document.getElementById('tbl-search').value.trim().toLowerCase();
   const from = document.getElementById('fl-from').value;
   const to = document.getElementById('fl-to').value;
   const region = document.getElementById('fl-region').value;

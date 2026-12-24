@@ -418,7 +418,7 @@ function updateStats(){
 }
 
 function applyFilters(){
-  const q = document.getElementById('tbl-search').value.toLowerCase();
+  const q = document.getElementById('tbl-search').value.trim().toLowerCase();
   const from = document.getElementById('filter-from').value;
   const to = document.getElementById('filter-to').value;
   

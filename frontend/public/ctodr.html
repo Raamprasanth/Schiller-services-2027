@@ -516,7 +516,7 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
   }
 
   function applyFilters() {
-    const q = (document.getElementById('tbl-search')?.value || '').toLowerCase().trim();
+    const q = (document.getElementById('tbl-search')?.value || '').trim().toLowerCase().trim();
     const from = document.getElementById('fl-from')?.value || '';
     const to = document.getElementById('fl-to')?.value || '';
     const division = document.getElementById('fl-division')?.value || '';

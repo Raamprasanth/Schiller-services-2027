@@ -466,7 +466,7 @@ function updateStats() {
 
 function clearDates() { document.getElementById('fl-from').value = ''; document.getElementById('fl-to').value = ''; applyFilters(); }
 function applyFilters() {
-  const q   = document.getElementById('tbl-search').value.toLowerCase();
+  const q   = document.getElementById('tbl-search').value.trim().toLowerCase();
   const src = document.getElementById('fl-source').value;
   const dv  = document.getElementById('fl-div').value;
   const ud  = document.getElementById('fl-unit').value;

@@ -587,7 +587,7 @@ async function loadMails(){
 }
 
 function applyFilters(){
-  const q=document.getElementById('tbl-search').value.toLowerCase();
+  const q=document.getElementById('tbl-search').value.trim().toLowerCase();
   const rt=document.getElementById('fl-rtype').value;
   const dv=document.getElementById('fl-div').value;
   filtered=allMails.filter(m=>{
@@ -805,7 +805,7 @@ loadMails = async function(){
 };
 
 applyFilters = function(){
-  const q=document.getElementById('tbl-search').value.toLowerCase();
+  const q=document.getElementById('tbl-search').value.trim().toLowerCase();
   filtered=allMails.filter(m=>!q || (m.email||'').toLowerCase().includes(q));
   sortArr();
   currentPage=1;
@@ -955,7 +955,7 @@ loadMails = async function(){
 };
 
 applyFilters = function(){
-  const q=document.getElementById('tbl-search').value.toLowerCase();
+  const q=document.getElementById('tbl-search').value.trim().toLowerCase();
   const rt=document.getElementById('fl-rtype').value;
   const dv=document.getElementById('fl-div').value;
   filtered=allMails.filter(m=>{
@@ -1431,7 +1431,7 @@ loadMails = async function(){
 };
 
 applyFilters = function(){
-  const q=document.getElementById('tbl-search').value.toLowerCase();
+  const q=document.getElementById('tbl-search').value.trim().toLowerCase();
   const rt=document.getElementById('fl-rtype').value;
   const dv=document.getElementById('fl-div').value;
   filtered=allMails.filter(m=>{

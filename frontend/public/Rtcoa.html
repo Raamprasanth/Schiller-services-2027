@@ -422,7 +422,7 @@ function updateStats() {
 }
 
 function applyFilters() {
-  const q  = document.getElementById('tbl-search').value.toLowerCase();
+  const q  = document.getElementById('tbl-search').value.trim().toLowerCase();
   const fd = document.getElementById('f-division').value.toLowerCase();
   const fr = document.getElementById('f-repairedby').value.toLowerCase();
   const monthYear = new Date().getFullYear() + '-' + String(new Date().getMonth()+1).padStart(2,'0');
@@ -564,5 +564,6 @@ function logout(){sessionStorage.clear(); localStorage.clear();window.location.h
 document.getElementById('modal-detail').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 </script>
+<script src="tab-fix.js"></script>
 </body>
 </html>

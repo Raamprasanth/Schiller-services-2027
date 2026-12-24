@@ -695,7 +695,7 @@ function updateSidebarBadges() {
 
 // -- FILTERS -------------------------------------------------------
 function applyFilters() {
-  const q    = document.getElementById('fl-search') ? document.getElementById('fl-search').value.toLowerCase() : '';
+  const q    = document.getElementById('fl-search') ? document.getElementById('fl-search').value.trim().toLowerCase() : '';
   const from = document.getElementById('fl-from') ? document.getElementById('fl-from').value : '';
   const to   = document.getElementById('fl-to') ? document.getElementById('fl-to').value : '';
   const div  = document.getElementById('fl-division') ? document.getElementById('fl-division').value : '';

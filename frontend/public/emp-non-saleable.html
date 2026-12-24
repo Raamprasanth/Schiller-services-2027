@@ -864,7 +864,7 @@ function clearFilters(){
 }
 
 function applyFilters(){
-  const q = (document.getElementById('tbl-search')?.value || '').toLowerCase();
+  const q = (document.getElementById('tbl-search')?.value || '').trim().toLowerCase();
   const fromVal = document.getElementById('filter-from')?.value || '';
   const toVal = document.getElementById('filter-to')?.value || '';
   const stVal = document.getElementById('filter-status')?.value || '';

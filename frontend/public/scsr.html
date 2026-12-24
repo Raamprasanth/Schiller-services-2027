@@ -573,7 +573,7 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
   }
 
   function getVisibleRecords() {
-    const q = (document.getElementById('tbl-search')?.value || '').toLowerCase().trim();
+    const q = (document.getElementById('tbl-search')?.value || '').trim().toLowerCase().trim();
     return records.filter(r => {
       const mDiv = !divisionFilter || String(r.division || '').trim() === divisionFilter;
       const mQ = !q || (

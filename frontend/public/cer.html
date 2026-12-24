@@ -514,7 +514,7 @@ function updateStats(){
 
 // -- FILTERS ---------------------------------------------------------------
 function applyFilters(){
-  const q = document.getElementById('tbl-search').value.toLowerCase();
+  const q = document.getElementById('tbl-search').value.trim().toLowerCase();
   filtered = DATA.filter(d =>
     !q || EXTERNAL_COLUMNS.some(col => String(fieldValue(d, col.key)).toLowerCase().includes(q))
   );

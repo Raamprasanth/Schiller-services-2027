@@ -925,7 +925,7 @@ function clearAllFilters(){
 }
 
 function applyFilters(){
-  const q = (document.getElementById('tbl-search')||{value:''}).value.toLowerCase();
+  const q = (document.getElementById('tbl-search')||{value:''}).value.trim().toLowerCase();
   const div = (document.getElementById('fl-division')||{value:''}).value;
   const ct = (document.getElementById('fl-calltype')||{value:''}).value;
   const st = (document.getElementById('fl-status')||{value:''}).value;

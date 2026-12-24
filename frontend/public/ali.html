@@ -488,7 +488,7 @@ function clearFilters(){
 }
 
 function applyFilters(){
-  const q = (document.getElementById('tbl-search')?.value || '').toLowerCase();
+  const q = (document.getElementById('tbl-search')?.value || '').trim().toLowerCase();
   const division = document.getElementById('fl-division')?.value || '';
   const status = document.getElementById('fl-status')?.value || '';
   filtered = DATA.filter(d =>

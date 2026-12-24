@@ -471,7 +471,7 @@ function updateStats(){
   document.getElementById('s-attn').textContent=allCalls.filter(x=>['Pending','Escalated'].includes(x.status)).length;
 }
 function applyFilters(){
-  const q=document.getElementById('tbl-search').value.toLowerCase();
+  const q=document.getElementById('tbl-search').value.trim().toLowerCase();
   const source=document.getElementById('fl-source').value;
   const status=document.getElementById('fl-status').value;
   const from=document.getElementById('fl-from').value;

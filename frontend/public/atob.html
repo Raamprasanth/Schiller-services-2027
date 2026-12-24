@@ -609,7 +609,7 @@ function clearAllFilters(){
   document.getElementById('tbl-search').value=''; applyFilters();
 }
 function applyFilters(){
-  const q=document.getElementById('tbl-search').value.toLowerCase();
+  const q=document.getElementById('tbl-search').value.trim().toLowerCase();
   filtered=allData.filter(d=>{
     return !q||Object.values(d).some(v=>String(v||'').toLowerCase().includes(q));
   });

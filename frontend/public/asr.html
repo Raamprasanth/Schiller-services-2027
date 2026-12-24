@@ -588,7 +588,7 @@ function clearFilters(){
 }
 
 function applyFilters(){
-  const q = (document.getElementById('tbl-search')?.value || '').toLowerCase();
+  const q = (document.getElementById('tbl-search')?.value || '').trim().toLowerCase();
   const division = document.getElementById('fl-division')?.value || '';
   filtered = DATA.filter(d =>
     (!q || (JSON.stringify(d.items||[]).toLowerCase().includes(q)) || (d.fromLocation||'').toLowerCase().includes(q) || (d.toLocation||'').toLowerCase().includes(q)) &&

@@ -431,7 +431,7 @@ function applyFilters(){
   const st = document.getElementById('fl-status').value;
   const from = document.getElementById('fl-from').value;
   const to = document.getElementById('fl-to').value;
-  const q = document.getElementById('fl-search').value.toLowerCase();
+  const q = document.getElementById('fl-search').value.trim().toLowerCase();
 
   filtered = ALL_DATA.filter(d => {
     if (div && d.division !== div) return false;

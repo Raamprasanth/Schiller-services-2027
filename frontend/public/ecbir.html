@@ -825,7 +825,7 @@ document.querySelectorAll('.ns-table th.sortable').forEach(th=>{
 
 // -- FILTERS -------------------------------------------------------------------
 function applyFilters(){
-  const q=(document.getElementById('search-input').value||'').toLowerCase();
+  const q=(document.getElementById('search-input').value||'').trim().toLowerCase();
   const divEl=document.getElementById('div-filter');
   const divF=divEl?divEl.value:'';
   const dateFrom=document.getElementById('date-from').value;

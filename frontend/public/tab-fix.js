@@ -161,3 +161,71 @@ function buildAdminNavLink(href, icon, text) {
   link.innerHTML = '<span class="icon">' + icon + '</span> ' + text;
   return link;
 }
+
+(function ensureUniversalSearchFiltersImmediately() {
+  function isSearchInput(el) {
+    if (!el || el.tagName !== 'INPUT') return false;
+    var type = String(el.type || 'text').toLowerCase();
+    if (type !== 'text' && type !== 'search') return false;
+    if (el.disabled || el.readOnly) return false;
+    var id = String(el.id || '');
+    var cls = String(el.className || '');
+    var ph = String(el.placeholder || '');
+    var oninput = String(el.getAttribute('oninput') || '');
+    var onkeyup = String(el.getAttribute('onkeyup') || '');
+    return /search/i.test(id + ' ' + cls + ' ' + ph) ||
+      /applyFilters|filter|renderTable|renderBIR|renderClosedTable|searchTable/i.test(oninput + ' ' + onkeyup);
+  }
+
+  function hardenSearchEl(el) {
+    if (!isSearchInput(el) || el.dataset.searchHardened === '1') return;
+    el.dataset.searchHardened = '1';
+    el.setAttribute('autocomplete', 'off');
+    el.setAttribute('autocorrect', 'off');
+    el.setAttribute('autocapitalize', 'off');
+    el.setAttribute('spellcheck', 'false');
+    el._lastSearchVal = el.value;
+  }
+
+  function syncIfChanged(el) {
+    if (!isSearchInput(el)) return;
+    hardenSearchEl(el);
+    if (el.value !== el._lastSearchVal) {
+      el._lastSearchVal = el.value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('input').forEach(hardenSearchEl);
+  });
+  document.addEventListener('focusin', function (e) {
+    hardenSearchEl(e.target);
+  }, true);
+  document.addEventListener('input', function (e) {
+    if (!isSearchInput(e.target)) return;
+    hardenSearchEl(e.target);
+    e.target._lastSearchVal = e.target.value;
+  }, true);
+  ['compositionend', 'change', 'search'].forEach(function (evt) {
+    document.addEventListener(evt, function (e) {
+      if (!isSearchInput(e.target)) return;
+      if (evt === 'compositionend') {
+        e.target._lastSearchVal = null;
+      }
+      syncIfChanged(e.target);
+    }, true);
+  });
+  ['paste', 'cut'].forEach(function (evt) {
+    document.addEventListener(evt, function (e) {
+      if (!isSearchInput(e.target)) return;
+      var target = e.target;
+      setTimeout(function () { syncIfChanged(target); }, 0);
+    }, true);
+  });
+  document.addEventListener('keyup', function (e) {
+    if (!isSearchInput(e.target)) return;
+    if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta' || e.key === 'Tab' || e.key === 'Escape') return;
+    syncIfChanged(e.target);
+  }, true);
+})();

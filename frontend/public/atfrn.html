@@ -675,7 +675,7 @@ function clearAllFilters() {
 }
 
 function applyFilters() {
-  const q = document.getElementById('tbl-search').value.toLowerCase();
+  const q = document.getElementById('tbl-search').value.trim().toLowerCase();
   filtered = allData.filter(d => {
     return !q || ((d.scRno||'')+' '+(d.customer||'')+' '+(d.eng||'')+' '+(d.scEng||'')+' '+(d.frnNo||'')+' '+(d.model||'')+' '+(d.defGir||'')).toLowerCase().includes(q);
   });

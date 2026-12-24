@@ -413,7 +413,7 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
         </select>
         <div class="srch-wrap" style="margin-left:auto;">
           <span class="srch-ico">&#128269;</span>
-          <input type="text" id="tbl-search" placeholder="Search entries..." onkeyup="applyFilters()">
+          <input type="text" id="tbl-search" placeholder="Search entries..." oninput="applyFilters()" onkeyup="applyFilters()">
         </div>
         <button class="btn btn-outline btn-sm" onclick="clearFilters()">&#10005; Clear</button>
       </div>
@@ -528,7 +528,7 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
   }
 
   function applyFilters() {
-    const q = (document.getElementById('tbl-search')?.value || '').toLowerCase();
+    const q = (document.getElementById('tbl-search')?.value || '').trim().toLowerCase();
     const from = document.getElementById('fl-from')?.value || '';
     const to = document.getElementById('fl-to')?.value || '';
     const division = document.getElementById('fl-division')?.value || '';

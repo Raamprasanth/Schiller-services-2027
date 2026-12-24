@@ -548,7 +548,7 @@ function filterByCard(type){
 }
 
 function applyFilters(){
-  const q = (document.getElementById('tbl-search')||{value:''}).value.toLowerCase();
+  const q = (document.getElementById('tbl-search')||{value:''}).value.trim().toLowerCase();
   const now = new Date();
   now.setHours(0,0,0,0);
   filtered = ACTIVITY_DATA.filter(d => {

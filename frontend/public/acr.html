@@ -459,7 +459,7 @@ function updateStats() {
 
 function clearDates() { document.getElementById('fl-from').value = ''; document.getElementById('fl-to').value = ''; applyFilters(); }
 function applyFilters() {
-  const q  = document.getElementById('tbl-search').value.toLowerCase();
+  const q  = document.getElementById('tbl-search').value.trim().toLowerCase();
   const tp = document.getElementById('fl-type').value;
   const dv = document.getElementById('fl-div').value;
   const st = document.getElementById('fl-status').value;

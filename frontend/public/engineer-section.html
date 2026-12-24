@@ -680,7 +680,7 @@ function updateStats(){
 }
 
 function filterEngineers(){
-  const q       = document.getElementById('eng-search').value.toLowerCase();
+  const q       = document.getElementById('eng-search').value.trim().toLowerCase();
   const divF    = document.getElementById('filter-division').value;
   const locF    = document.getElementById('filter-location').value;
   const roleF   = document.getElementById('filter-role').value;

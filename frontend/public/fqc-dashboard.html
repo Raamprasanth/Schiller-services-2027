@@ -663,7 +663,7 @@ function renderSaleables(){
   document.getElementById('saleables-tbody').innerHTML=items.length?items.map(e=>'<tr><td><span class="chip-sm">#'+esc(e.fqcNo||String(e._id).slice(-6))+'</span></td><td style="font-weight:600;">'+esc(e.device)+'</td><td style="font-family:Calibri, Arial, sans-serif;font-size:11px;">'+esc(e.serial)+'</td><td><span class="badge-pill bp-purple">'+esc(e.division)+'</span></td><td>'+esc(e.customer||'-')+'</td><td>'+esc(e.engineer)+'</td><td><span style="font-family:Calibri, Arial, sans-serif;font-weight:700;color:'+sc(e.score)+';">'+(e.score||'-')+'</span></td><td><span class="status '+rc(e.result)+'">'+e.result+'</span></td><td><button class="action-xs danger" onclick="deleteEntry(\''+e._id+'\')">&#128465;</button></td></tr>').join(''):'<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted);">No saleable items.</td></tr>';
 }
 function renderBIR(){
-  const q=(document.getElementById('bir-search')?.value||'').toLowerCase();
+  const q=(document.getElementById('bir-search')?.value||'').trim().toLowerCase();
   const rf=document.getElementById('bir-result-filter')?.value||'';
   const df=document.getElementById('bir-div-filter')?.value||'';
   const filtered=fqcData.filter(e=>(!q||[e.device,e.engineer,e.customer,e.fqcNo,e.serial].join(' ').toLowerCase().includes(q))&&(!rf||e.result===rf)&&(!df||e.division===df)).reverse();
@@ -769,6 +769,7 @@ function toggleNotifPanel(){
 }
 document.addEventListener('click',e=>{if(!e.target.closest('.notif-wrap'))document.getElementById('notif-panel').classList.remove('open');});
 </script>
+<script src="tab-fix.js"></script>
 </body>
 </html>
 

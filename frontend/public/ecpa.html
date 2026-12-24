@@ -512,7 +512,7 @@ function updateStats(){
 
 /* -- FILTERS -- */
 function applyFilters(){
-  const q = (document.getElementById('tbl-search')||{value:''}).value.toLowerCase();
+  const q = (document.getElementById('tbl-search')||{value:''}).value.trim().toLowerCase();
   filtered = ACTIVITY_DATA.filter(d => {
     return !q || Object.values(d).some(v => String(v||'').toLowerCase().includes(q));
   });

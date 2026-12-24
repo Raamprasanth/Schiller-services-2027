@@ -528,7 +528,7 @@ function clearAllFilters() {
 }
 
 function applyFilters() {
-  const q = document.getElementById('tbl-search').value.toLowerCase();
+  const q = document.getElementById('tbl-search').value.trim().toLowerCase();
   filtered = allData.filter(d => {
     const mQ = !q || Object.values(d).some(v => String(v || '').toLowerCase().includes(q));
     const mC = !activeCat || d.category === activeCat;
@@ -704,6 +704,7 @@ function logout(){sessionStorage.clear(); localStorage.clear();window.location.h
 document.getElementById('modal-detail').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 </script>
+<script src="tab-fix.js"></script>
 </body>
 </html>
 

@@ -684,7 +684,7 @@ async function loadPendingFRN(){
 }
 
 function filterFrnTable(){
-  const q = (document.getElementById('frn-search').value||'').toLowerCase();
+  const q = (document.getElementById('frn-search').value||'').trim().toLowerCase();
   const br = document.getElementById('frn-filter-branch').value;
   frnFiltered = frnAllData.filter(r=>{
     const matchQ = !q || [r.scRno,r.frnNo,r.eng,r.scEng,r.customer,r.model,r.branch,r.region].join(' ').toLowerCase().includes(q);
@@ -977,7 +977,7 @@ let localUsers=JSON.parse(localStorage.getItem('si_users')||'[]');
 if(!localUsers.length){localUsers=[{id:'u1',name:'Admin',email:'admin@schillerindia.com',role:'admin',created:'01 Jan 2025'},{id:'u2',name:'Kumar',email:'kumar@schillerindia.com',role:'admin',created:'15 Feb 2025'},{id:'u3',name:'Ashok Kumar',email:'ashok@schillerindia.com',role:'employee',created:'10 Mar 2025'}];saveUsers();}
 function saveUsers(){localStorage.setItem('si_users',JSON.stringify(localUsers));}
 function renderUserTable(){
-  const q=(document.getElementById('um-search')?.value||'').toLowerCase();
+  const q=(document.getElementById('um-search')?.value||'').trim().toLowerCase();
   const shown=localUsers.filter(u=>u.name.toLowerCase().includes(q)||u.email.toLowerCase().includes(q));
   const tbody=document.getElementById('um-tbody');
   const empty=document.getElementById('um-empty');
@@ -1826,6 +1826,7 @@ function downloadUserManual() {
   }, 50);
 }
 </script>
+<script src="tab-fix.js"></script>
 </body>
 
 

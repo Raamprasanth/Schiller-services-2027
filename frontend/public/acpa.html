@@ -364,7 +364,7 @@ function clearDates(){
 }
 
 function applyFilters(){
-  const q = document.getElementById('tbl-search').value.toLowerCase();
+  const q = document.getElementById('tbl-search').value.trim().toLowerCase();
   const dv = document.getElementById('fl-div').value;
   const src = document.getElementById('fl-source').value;
   const fr = document.getElementById('fl-from').value;

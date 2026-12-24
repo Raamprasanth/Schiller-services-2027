@@ -444,7 +444,7 @@ function updateStats() {
       function changeStatus(id,status){const item=items.find(x=>x._id===id);if(item){item.status=status;updateStats();filterItems();showToast('Status updated','success');}}
 
 function filterItems() {
-  const q = document.getElementById('pg-search').value.toLowerCase();
+  const q = document.getElementById('pg-search').value.trim().toLowerCase();
   filtered = items.filter(d => JSON.stringify(d).toLowerCase().includes(q));
   (document.getElementById('pg-summary')||{}).textContent = q ? filtered.length+' result'+(filtered.length!==1?'s':'')+' filtered' : '';
   renderTable();

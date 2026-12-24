@@ -776,7 +776,7 @@ function divisionMatches(recordDivision, selectedDivision){
 }
 function applyFilters(){
   const searchEl = document.getElementById('tbl-search');
-  const q = searchEl ? searchEl.value.toLowerCase() : '';
+  const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
 
   filtered = DATA.filter(d=>
     (!q || ((d.birRefNo||'')+' '+(d.model||'')+' '+(d.division||'')+' '+(d.configuration||'')).toLowerCase().includes(q))

@@ -596,7 +596,7 @@ function updateStats() {
 // -- FILTERS -----------------------------------------------
 function clearDates() { document.getElementById('fl-from').value = ''; document.getElementById('fl-to').value = ''; applyFilters(); }
 function applyFilters() {
-  const q  = document.getElementById('tbl-search').value.toLowerCase();
+  const q  = document.getElementById('tbl-search').value.trim().toLowerCase();
   const reg= document.getElementById('fl-region').value;
   const sts= document.getElementById('fl-unitsts').value;
   const tw = document.getElementById('fl-typework').value;

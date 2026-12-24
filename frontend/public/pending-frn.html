@@ -502,7 +502,7 @@ function updateStats(){
 }
 
 function applyFilters(){
-  const q = document.getElementById('tbl-search').value.toLowerCase();
+  const q = document.getElementById('tbl-search').value.trim().toLowerCase();
   const div = document.getElementById('fl-div').value;
   const reg = document.getElementById('fl-reg').value;
   const mod = document.getElementById('fl-mod').value;

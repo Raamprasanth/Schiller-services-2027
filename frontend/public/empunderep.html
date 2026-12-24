@@ -1030,7 +1030,7 @@ function filterByCard(type) {
   window.scrollTo({top: document.querySelector('.table-card') ? document.querySelector('.table-card').offsetTop - 10 : 0, behavior:'smooth'});
 }
 function applyFilters(){
-  const q        = document.getElementById('tbl-search').value.toLowerCase();
+  const q        = document.getElementById('tbl-search').value.trim().toLowerCase();
   const reg      = document.getElementById('fl-region').value;
   const uts      = document.getElementById('fl-unitsts').value;
   const sceng    = document.getElementById('fl-sceng').value;

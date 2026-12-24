@@ -715,7 +715,7 @@ function updateStats() {
 
 // FILTER & RENDER
 function filterTable() {
-  const q      = document.getElementById('um-search').value.toLowerCase();
+  const q      = document.getElementById('um-search').value.trim().toLowerCase();
   const typeF  = document.getElementById('type-filter').value;
   const statF  = document.getElementById('status-filter').value;
   const filtered = allUsers.filter(u =>

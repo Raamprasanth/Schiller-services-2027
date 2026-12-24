@@ -526,7 +526,7 @@ function renderTable() {
 }
 
 function applyFilters() {
-  const q = (document.getElementById('tbl-search')?.value || '').toLowerCase();
+  const q = (document.getElementById('tbl-search')?.value || '').trim().toLowerCase();
   filteredData = currentData.filter(d => {
     return !q || Object.values(d).some(v => String(v||'').toLowerCase().includes(q));
   });

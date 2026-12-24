@@ -780,7 +780,7 @@ function clearFilters(){
 
 // -- RENDER TABLE --------------------------------------------------------------
 function renderTable(){
-  const q=(document.getElementById('bir-search').value||'').toLowerCase();
+  const q=(document.getElementById('bir-search').value||'').trim().toLowerCase();
   const divF=document.getElementById('f-filter-div').value;
   const pageSize=parseInt(document.getElementById('f-filter-rows').value)||10;
 

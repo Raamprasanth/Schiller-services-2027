@@ -402,7 +402,7 @@ async function loadData(){
 
 function setSummaryFilter(filter){ summaryFilter = filter || 'all'; currentPage = 1; applyFilters(); }
 function applyFilters(){
-  const q = String(document.getElementById('tbl-search')?.value || '').toLowerCase();
+  const q = String(document.getElementById('tbl-search')?.value || '').trim().toLowerCase();
   const today = todayISO();
   filteredData = allData.filter(d => {
     const status = String(d.status || '').toLowerCase();

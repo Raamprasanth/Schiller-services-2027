@@ -91,7 +91,7 @@ body{
 .fade-up{animation:fadeUp 0.45s ease both;}
 
 /* ?"??"? STATS ?"??"? */
-.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;}
+.stats-row{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:24px;}
 .mini-stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px;display:flex;align-items:center;gap:14px;transition:border-color 0.2s,transform 0.2s,box-shadow 0.2s;box-shadow:0 2px 10px rgba(0,80,120,0.05);}
 .mini-stat:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 6px 20px rgba(0,80,120,0.1);}
 .mini-stat-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
@@ -394,20 +394,6 @@ tbody tr:hover td{background:rgba(0,119,204,0.03);}
           <div>
             <div class="mini-stat-val" style="color:var(--purple);" id="stat-models">-</div>
             <div class="mini-stat-lbl">Total Models</div>
-          </div>
-        </div>
-        <div class="mini-stat">
-          <div class="mini-stat-icon" style="background:rgba(5,150,105,0.1);">&#127981;</div>
-          <div>
-            <div class="mini-stat-val" style="color:var(--green);" id="stat-suppliers">-</div>
-            <div class="mini-stat-lbl">Unique Suppliers</div>
-          </div>
-        </div>
-        <div class="mini-stat">
-          <div class="mini-stat-icon" style="background:rgba(194,65,12,0.1);">&#128203;</div>
-          <div>
-            <div class="mini-stat-val" style="color:var(--orange);" id="stat-avg">-</div>
-            <div class="mini-stat-lbl">Avg Models/Division</div>
           </div>
         </div>
       </div>
@@ -719,19 +705,13 @@ function applySF()  {
 }
 
 function updateStats() {
-  const totalModels  = divisions.reduce((s, d) => s + (d.models || []).length, 0);
-  const allSuppliers = [...new Set(
-    divisions.flatMap(d => (d.models || []).map(m => m.supplier)).filter(Boolean)
-  )];
-  const avg = divisions.length ? Math.round(totalModels / divisions.length) : 0;
+  const totalModels = divisions.reduce((s, d) => s + (d.models || []).length, 0);
   (document.getElementById('stat-divisions')||{}).textContent = divisions.length;
   (document.getElementById('stat-models')||{}).textContent = totalModels;
-  (document.getElementById('stat-suppliers')||{}).textContent = allSuppliers.length;
-  (document.getElementById('stat-avg')||{}).textContent = avg;
 }
 
 function filterDivisions() {
-  const q = document.getElementById('div-search').value.toLowerCase();
+  const q = document.getElementById('div-search').value.trim().toLowerCase();
   filteredDivisions = divisions.filter(d =>
     (d.name || '').toLowerCase().includes(q) ||
     (d.models || []).some(m =>

@@ -715,7 +715,7 @@ function switchView(v) {
 //  COMPANIES
 // ==========================================================
 function filterCompanies() {
-  const q = (document.getElementById('company-search').value || '').toLowerCase();
+  const q = (document.getElementById('company-search').value || '').trim().toLowerCase();
   filteredCompanies = companies.filter(c =>
     c.name.toLowerCase().includes(q) ||
     (c.email||'').toLowerCase().includes(q) ||
@@ -780,7 +780,7 @@ function populateRegionFilter() {
 }
 
 function filterBranches() {
-  const q   = (document.getElementById('branch-search').value || '').toLowerCase();
+  const q   = (document.getElementById('branch-search').value || '').trim().toLowerCase();
   const reg = document.getElementById('branch-region-filter').value;
   filteredBranches = branches.filter(b => {
     const ms = !q   || b.name.toLowerCase().includes(q) || (b.location||'').toLowerCase().includes(q);

@@ -481,7 +481,7 @@ function updateStats() {
 }
 
 function applyFilters() {
-  const q  = document.getElementById('tbl-search').value.toLowerCase();
+  const q  = document.getElementById('tbl-search').value.trim().toLowerCase();
   const fs = document.getElementById('f-status').value;
   const fd = document.getElementById('f-division').value.toLowerCase();
   filtered = allData.filter(d => {
