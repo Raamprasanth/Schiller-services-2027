@@ -369,14 +369,6 @@ table.svc-table tbody tr:last-child td{border-bottom:none;}
         <input type="date" class="filter-input" id="fl-to" style="width:148px;" onchange="applyFilters()"/>
         <button class="btn btn-outline btn-sm" onclick="clearDateFilter()">Clear</button>
         <div class="filter-divider"></div>
-        <label>Status</label>
-        <select class="filter-select" id="fl-status" onchange="applyFilters()">
-          <option value="">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="in_progress">In Progress</option>
-          <option value="completed">Completed</option>
-          <option value="escalated">Escalated</option>
-        </select>
         <label>Division</label>
         <select class="filter-select" id="fl-div" onchange="applyFilters()">
           <option value="">All Divisions</option>
@@ -385,8 +377,6 @@ table.svc-table tbody tr:last-child td{border-bottom:none;}
         <select class="filter-select" id="fl-eng" onchange="applyFilters()">
           <option value="">All Engineers</option>
         </select>
-        <label>Mine only</label>
-        <input type="checkbox" id="fl-mine" onchange="applyFilters()" style="accent-color:var(--green);width:15px;height:15px;cursor:pointer;"/>
         <div class="ml-auto" style="display:flex;gap:8px;">
           <button class="btn btn-success btn-sm" onclick="exportCSV()">&#128228; Export</button>
           <button class="btn btn-primary" id="btn-add-new" onclick="showForm()">&#10133; Add New Record</button>
