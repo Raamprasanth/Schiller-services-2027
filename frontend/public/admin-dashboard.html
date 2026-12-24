@@ -1142,8 +1142,9 @@ async function loadStorageSpace() {
 }
 
 // ============================================================
+// ============================================================
 // USER MANUAL PDF GENERATOR
-// Styled to match the estimation-pending PDF theme
+// Exact replica of SchillerIndia User Manual v1.0 (10 pages)
 // ============================================================
 function downloadUserManual() {
   const btn = document.getElementById('manual-btn');
@@ -1153,266 +1154,314 @@ function downloadUserManual() {
     try {
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      const pageW = doc.internal.pageSize.getWidth();
-      const pageH = doc.internal.pageSize.getHeight();
-      const margin = 18;
-      const contentW = pageW - margin * 2;
-      let y = 0;
+      const pageW = doc.internal.pageSize.getWidth();   // 210mm
+      const pageH = doc.internal.pageSize.getHeight();  // 297mm
+      const margin = 16;
+      const topY = 26;
+      const bottomMargin = 18;
+      const contentW = pageW - margin * 2;              // 178mm
+      let y = topY;
 
-      // ── Colour palette (matches estimation PDF / admin theme) ──
-      const RED   = [185, 28, 28];
-      const DKRED = [69, 10, 10];
-      const BLUE  = [0, 104, 181];
-      const LBLUE = [232, 243, 251];
-      const MUTED = [107, 140, 168];
-      const TEXT  = [15, 34, 54];
-      const WHITE = [255, 255, 255];
-      const BORDER= [204, 221, 232];
-      const SURF2 = [240, 244, 248];
+      // ── Colour palette (exact match to User Manual v1.0) ──
+      const DKRED   = [74, 9, 9];
+      const RED     = [185, 28, 28];
+      const CRIMSON = [153, 27, 27];
+      const TEXT    = [30, 30, 30];
+      const MUTED   = [110, 110, 110];
+      const WHITE   = [255, 255, 255];
+      const BORDER  = [214, 206, 204];
+      const SURF2   = [248, 244, 243];
 
-      // ── Helper: add page with header ──
-      function addHeader(isFirst) {
-        if (!isFirst) doc.addPage();
-        // Deep red gradient-style header bar
-        doc.setFillColor(...DKRED);
-        doc.rect(0, 0, pageW, 22, 'F');
-        doc.setFillColor(...RED);
-        doc.rect(0, 16, pageW, 6, 'F');
-        // Logo area
-        doc.setFillColor(255,255,255,0.18);
-        doc.roundedRect(margin, 5, 12, 12, 2, 2, 'F');
-        doc.setFont('helvetica','bold');
-        doc.setFontSize(9);
-        doc.setTextColor(...WHITE);
-        doc.text('SI', margin + 6, 13, { align: 'center' });
-        // Title
-        doc.setFontSize(12);
-        doc.setFont('helvetica','bold');
-        doc.text('SchillerIndia Service Management System', margin + 16, 10);
-        doc.setFontSize(7.5);
-        doc.setFont('helvetica','normal');
-        doc.text('User Manual & Operations Guide', margin + 16, 15);
-        // Date right
-        const now = new Date();
-        const dateStr = now.toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
-        doc.setFontSize(7);
-        doc.text('Generated: ' + dateStr, pageW - margin, 10, { align: 'right' });
-        doc.text('Confidential – Internal Use Only', pageW - margin, 15, { align: 'right' });
-        y = 28;
+      const shortDate = '14 Dec 2026';
+      const longDate  = '14 December 2026';
+
+      // Track section page numbers for Table of Contents (Page 2)
+      const tocEntries = [];
+
+      function drawHeader() {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(...DKRED);
+        doc.text('SchillerIndia Service Management System', margin, 13);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(...MUTED);
+        doc.text('Confidential – Internal Use Only', pageW - margin, 13, { align: 'right' });
+
+        doc.setDrawColor(...CRIMSON);
+        doc.setLineWidth(0.45);
+        doc.line(margin, 16.5, pageW - margin, 16.5);
       }
 
-      // ── Helper: check page space ──
+      function drawFooter(pg) {
+        doc.setDrawColor(...BORDER);
+        doc.setLineWidth(0.25);
+        doc.line(margin, pageH - 15, pageW - margin, pageH - 15);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(...MUTED);
+        doc.text('User Manual & Operations Guide  |  Version 1.0  |  ' + shortDate, margin, pageH - 10);
+        doc.text('Page ' + pg, pageW - margin, pageH - 10, { align: 'right' });
+      }
+
+      function newPage() {
+        doc.addPage();
+        y = topY;
+      }
+
       function checkPage(needed = 12) {
-        if (y + needed > pageH - 16) {
-          addFooter();
-          addHeader(false);
+        if (y + needed > pageH - bottomMargin) {
+          newPage();
         }
       }
 
-      // ── Helper: footer ──
-      function addFooter() {
-        const pg = doc.internal.getCurrentPageInfo().pageNumber;
-        doc.setDrawColor(...BORDER);
-        doc.setLineWidth(0.3);
-        doc.line(margin, pageH - 10, pageW - margin, pageH - 10);
-        doc.setFontSize(7);
-        doc.setTextColor(...MUTED);
-        doc.setFont('helvetica','normal');
-        doc.text('SchillerIndia Service Management System – User Manual', margin, pageH - 6);
-        doc.text('Page ' + pg, pageW - margin, pageH - 6, { align: 'right' });
-      }
-
-      // ── Helper: section heading ──
       function sectionHeading(title, num) {
         checkPage(18);
-        doc.setFillColor(...BLUE);
-        doc.roundedRect(margin, y, contentW, 9, 1.5, 1.5, 'F');
-        doc.setFontSize(10);
-        doc.setFont('helvetica','bold');
-        doc.setTextColor(...WHITE);
-        doc.text(num + '  ' + title, margin + 4, y + 6);
-        y += 12;
+        const pg = doc.internal.getCurrentPageInfo().pageNumber;
+        const fullTitle = num + ' ' + title;
+        tocEntries.push({ title: fullTitle, page: pg });
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13.5);
+        doc.setTextColor(...DKRED);
+        doc.text(fullTitle, margin, y);
+
+        doc.setDrawColor(...CRIMSON);
+        doc.setLineWidth(0.5);
+        doc.line(margin, y + 2.5, pageW - margin, y + 2.5);
+        y += 8.5;
       }
 
-      // ── Helper: sub-heading ──
       function subHeading(title) {
-        checkPage(12);
-        doc.setFillColor(...LBLUE);
-        doc.rect(margin, y, contentW, 7, 'F');
-        doc.setDrawColor(...BLUE);
-        doc.setLineWidth(0.4);
-        doc.line(margin, y, margin, y + 7);
+        checkPage(10);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(...CRIMSON);
+        doc.text(title, margin, y);
+        y += 5.5;
+      }
+
+      function para(text, boldPrefix) {
         doc.setFontSize(8.5);
-        doc.setFont('helvetica','bold');
-        doc.setTextColor(...BLUE);
-        doc.text(title, margin + 4, y + 5);
-        y += 10;
-      }
-
-      // ── Helper: paragraph ──
-      function para(text, indent) {
-        indent = indent || 0;
-        doc.setFontSize(8);
-        doc.setFont('helvetica','normal');
         doc.setTextColor(...TEXT);
-        const lines = doc.splitTextToSize(text, contentW - indent);
-        lines.forEach(line => {
-          checkPage(5);
-          doc.text(line, margin + indent, y);
-          y += 4.5;
-        });
-        y += 1.5;
+        if (boldPrefix) {
+          checkPage(6);
+          doc.setFont('helvetica', 'bold');
+          const prefixW = doc.getTextWidth(boldPrefix);
+          doc.text(boldPrefix, margin, y);
+          doc.setFont('helvetica', 'normal');
+          const firstLineMax = contentW - prefixW;
+          const words = text.split(' ');
+          let firstLine = '';
+          let idx = 0;
+          while (idx < words.length) {
+            const candidate = firstLine ? firstLine + ' ' + words[idx] : words[idx];
+            if (doc.getTextWidth(candidate) <= firstLineMax) {
+              firstLine = candidate;
+              idx++;
+            } else {
+              break;
+            }
+          }
+          doc.text(firstLine, margin + prefixW, y);
+          y += 4.3;
+          const remaining = words.slice(idx).join(' ');
+          if (remaining) {
+            const restLines = doc.splitTextToSize(remaining, contentW);
+            restLines.forEach(line => {
+              checkPage(4.5);
+              doc.text(line, margin, y);
+              y += 4.3;
+            });
+          }
+        } else {
+          doc.setFont('helvetica', 'normal');
+          const lines = doc.splitTextToSize(text, contentW);
+          lines.forEach(line => {
+            checkPage(4.5);
+            doc.text(line, margin, y);
+            y += 4.3;
+          });
+        }
+        y += 2;
       }
 
-      // ── Helper: bullet ──
-      function bullet(text) {
-        checkPage(5);
-        doc.setFontSize(7.5);
-        doc.setFont('helvetica','normal');
-        doc.setTextColor(...TEXT);
-        doc.setFillColor(...BLUE);
-        doc.circle(margin + 3.5, y - 0.8, 1, 'F');
-        const lines = doc.splitTextToSize(text, contentW - 9);
-        lines.forEach((line, i) => {
-          if(i > 0) checkPage(4.5);
-          doc.text(line, margin + 7, y);
-          y += 4.5;
-        });
-      }
-
-      // ── Helper: two-column info row ──
-      function infoRow(label, value) {
+      function metaLine(text) {
         checkPage(6);
-        doc.setFillColor(...SURF2);
-        doc.rect(margin, y, contentW * 0.35, 6, 'F');
-        doc.setFontSize(7.5);
-        doc.setFont('helvetica','bold');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
         doc.setTextColor(...MUTED);
-        doc.text(label, margin + 2, y + 4);
-        doc.setFont('helvetica','normal');
-        doc.setTextColor(...TEXT);
-        const vlines = doc.splitTextToSize(String(value), contentW * 0.62);
-        doc.text(vlines[0] || '', margin + contentW * 0.37, y + 4);
-        y += 7;
+        doc.text(text, margin, y);
+        y += 6;
       }
 
-      // ── Helper: table ──
+      function bullet(text, boldPrefix) {
+        checkPage(5);
+        doc.setFillColor(...TEXT);
+        doc.circle(margin + 2.5, y - 0.9, 0.65, 'F');
+        doc.setFontSize(8.5);
+        doc.setTextColor(...TEXT);
+
+        if (boldPrefix) {
+          doc.setFont('helvetica', 'bold');
+          const prefixW = doc.getTextWidth(boldPrefix);
+          doc.text(boldPrefix, margin + 6, y);
+          doc.setFont('helvetica', 'normal');
+          const firstLineMax = contentW - 6 - prefixW;
+          const words = text.split(' ');
+          let firstLine = '';
+          let idx = 0;
+          while (idx < words.length) {
+            const candidate = firstLine ? firstLine + ' ' + words[idx] : words[idx];
+            if (doc.getTextWidth(candidate) <= firstLineMax) {
+              firstLine = candidate;
+              idx++;
+            } else {
+              break;
+            }
+          }
+          doc.text(firstLine, margin + 6 + prefixW, y);
+          y += 4.8;
+          const remaining = words.slice(idx).join(' ');
+          if (remaining) {
+            const restLines = doc.splitTextToSize(remaining, contentW - 6);
+            restLines.forEach(line => {
+              checkPage(4.8);
+              doc.text(line, margin + 6, y);
+              y += 4.8;
+            });
+          }
+        } else {
+          doc.setFont('helvetica', 'normal');
+          const lines = doc.splitTextToSize(text, contentW - 6);
+          lines.forEach((line, i) => {
+            if (i > 0) checkPage(4.8);
+            doc.text(line, margin + 6, y);
+            y += 4.8;
+          });
+        }
+      }
+
       function buildTable(head, rows, colWidths) {
-        checkPage(20);
+        checkPage(18);
         doc.autoTable({
           head: [head],
           body: rows,
           startY: y,
-          margin: { left: margin, right: margin },
+          margin: { top: topY, bottom: bottomMargin, left: margin, right: margin },
           tableWidth: contentW,
           columnStyles: colWidths || {},
           headStyles: {
-            fillColor: BLUE,
+            fillColor: DKRED,
             textColor: WHITE,
             fontStyle: 'bold',
-            fontSize: 7.5,
+            fontSize: 7.8,
             halign: 'left',
-            cellPadding: 3
+            cellPadding: { top: 2.3, bottom: 2.3, left: 2.5, right: 2.5 }
           },
           bodyStyles: {
-            fontSize: 7.5,
+            fontSize: 7.4,
             textColor: TEXT,
-            cellPadding: 3
+            cellPadding: { top: 2.0, bottom: 2.0, left: 2.5, right: 2.5 },
+            lineColor: BORDER,
+            lineWidth: { bottom: 0.2 }
           },
           alternateRowStyles: { fillColor: SURF2 },
           tableLineColor: BORDER,
-          tableLineWidth: 0.2,
-          didDrawPage: (data) => {
-            addFooter();
-            addHeader(false);
-          }
+          tableLineWidth: 0
         });
-        y = doc.lastAutoTable.finalY + 6;
+        y = doc.lastAutoTable.finalY + 6.5;
       }
 
       // ═══════════════════════════════════
-      // COVER PAGE
+      // PAGE 1 – COVER PAGE
       // ═══════════════════════════════════
+      const coverSplitY = 145.5;
       doc.setFillColor(...DKRED);
-      doc.rect(0, 0, pageW, pageH * 0.45, 'F');
+      doc.rect(0, 0, pageW, coverSplitY, 'F');
       doc.setFillColor(...RED);
-      doc.rect(0, pageH * 0.45, pageW, 4, 'F');
+      doc.rect(0, coverSplitY, pageW, 3.0, 'F');
 
-      // Logo circle on cover
-      doc.setFillColor(255,255,255,0.12);
-      doc.circle(pageW / 2, 50, 22, 'F');
-      doc.setFont('helvetica','bold');
-      doc.setFontSize(18);
-      doc.setTextColor(...WHITE);
-      doc.text('SI', pageW / 2, 55, { align: 'center' });
+      // White circle logo with maroon SI
+      doc.setFillColor(...WHITE);
+      doc.circle(pageW / 2, 49, 13.2, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(17.5);
+      doc.setTextColor(...DKRED);
+      doc.text('SI', pageW / 2, 51.5, { align: 'center' });
 
       // Cover title
-      doc.setFontSize(22);
-      doc.setFont('helvetica','bold');
+      doc.setFontSize(23);
+      doc.setFont('helvetica', 'bold');
       doc.setTextColor(...WHITE);
-      doc.text('SchillerIndia', pageW / 2, 82, { align: 'center' });
-      doc.setFontSize(13);
-      doc.setFont('helvetica','normal');
-      doc.text('Service Management System', pageW / 2, 91, { align: 'center' });
+      doc.text('SchillerIndia', pageW / 2, 81, { align: 'center' });
 
-      doc.setFillColor(255,255,255,0.25);
-      doc.rect(margin + 20, 99, contentW - 40, 0.5, 'F');
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Service Management System', pageW / 2, 90, { align: 'center' });
 
-      doc.setFontSize(18);
-      doc.setFont('helvetica','bold');
-      doc.text('USER MANUAL', pageW / 2, 112, { align: 'center' });
-      doc.setFontSize(9);
-      doc.setFont('helvetica','normal');
-      doc.text('& Operations Guide', pageW / 2, 120, { align: 'center' });
+      doc.setFontSize(16.5);
+      doc.setFont('helvetica', 'bold');
+      doc.text('USER MANUAL', pageW / 2, 113.5, { align: 'center' });
 
-      // Version / date on cover
-      const cNow = new Date();
-      const cDate = cNow.toLocaleDateString('en-IN', { day:'2-digit', month:'long', year:'numeric' });
-      doc.setFillColor(255,255,255,0.1);
-      doc.roundedRect(margin + 25, pageH * 0.45 + 15, contentW - 50, 24, 2, 2, 'F');
-      doc.setFontSize(8.5);
-      doc.setFont('helvetica','bold');
-      doc.setTextColor(...BLUE);
-      doc.text('Version 1.0', pageW / 2, pageH * 0.45 + 25, { align: 'center' });
-      doc.setFont('helvetica','normal');
-      doc.setTextColor(...MUTED);
-      doc.text('Generated on ' + cDate, pageW / 2, pageH * 0.45 + 32, { align: 'center' });
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'normal');
+      doc.text('& Operations Guide', pageW / 2, 121.5, { align: 'center' });
 
-      // Modules list on cover
-      doc.setFontSize(8);
+      // Version & generated date
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
       doc.setTextColor(...TEXT);
-      doc.setFont('helvetica','bold');
-      doc.text('Modules Covered:', pageW / 2, pageH * 0.45 + 50, { align: 'center' });
+      doc.text('Version 1.0', pageW / 2, 188, { align: 'center' });
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(...MUTED);
+      doc.text('Generated on ' + longDate, pageW / 2, 195, { align: 'center' });
+
+      // Modules Covered grid
+      doc.setFontSize(8.8);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(...DKRED);
+      doc.text('Modules Covered', pageW / 2, 212, { align: 'center' });
+
       const mods = ['Service Team', 'FQC', 'Product Team', 'Service Coordinator', 'Admin', 'Repair Team'];
-      const modY = pageH * 0.45 + 58;
-      const boxW = (contentW - 10) / 3;
+      const modY = 218;
+      const gap = 3.5;
+      const boxW = (contentW - gap * 2) / 3;
       mods.forEach((m, i) => {
         const col = i % 3;
         const row = Math.floor(i / 3);
-        const bx = margin + col * (boxW + 2.5);
-        const by = modY + row * 10;
-        doc.setFillColor(...LBLUE);
-        doc.roundedRect(bx, by, boxW, 8, 1, 1, 'F');
-        doc.setDrawColor(...BLUE);
-        doc.setLineWidth(0.3);
-        doc.roundedRect(bx, by, boxW, 8, 1, 1, 'S');
-        doc.setFontSize(7.5);
-        doc.setFont('helvetica','bold');
-        doc.setTextColor(...BLUE);
-        doc.text(m, bx + boxW / 2, by + 5.2, { align: 'center' });
+        const bx = margin + col * (boxW + gap);
+        const by = modY + row * 12.5;
+        doc.setFillColor(...SURF2);
+        doc.setDrawColor(...BORDER);
+        doc.setLineWidth(0.25);
+        doc.roundedRect(bx, by, boxW, 9.5, 1.5, 1.5, 'FD');
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(...TEXT);
+        doc.text(m, bx + boxW / 2, by + 6, { align: 'center' });
       });
 
       // Confidential notice on cover
-      doc.setFontSize(7);
-      doc.setFont('helvetica','italic');
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'normal');
       doc.setTextColor(...MUTED);
-      doc.text('This document is for internal use by SchillerIndia staff only.', pageW / 2, pageH - 14, { align: 'center' });
-      doc.text('Unauthorized distribution is prohibited.', pageW / 2, pageH - 10, { align: 'center' });
+      doc.text('This document is for internal use by SchillerIndia staff only.', pageW / 2, 271.5, { align: 'center' });
+      doc.text('Unauthorized distribution is prohibited.', pageW / 2, 276.5, { align: 'center' });
 
       // ═══════════════════════════════════
-      // PAGE 2 – SYSTEM OVERVIEW + LOGIN
+      // PAGE 2 – RESERVED FOR TABLE OF CONTENTS
       // ═══════════════════════════════════
-      addHeader(false);
+      doc.addPage();
+
+      // ═══════════════════════════════════
+      // PAGE 3 – SYSTEM OVERVIEW & LOGIN
+      // ═══════════════════════════════════
+      newPage();
 
       sectionHeading('System Overview', '1.');
       para('The SchillerIndia Service Management System is a web-based internal operations platform used to track, manage, and report the complete lifecycle of medical device service calls — from initial customer complaint to final repair completion, quality verification, and performance analysis.');
@@ -1425,14 +1474,14 @@ function downloadUserManual() {
       bullet('AI-powered report generation with charts and PDF export');
       bullet('Division-wise data segmentation per team/engineer');
       bullet('Built-in inter-module messaging and notification system');
-      y += 3;
+      y += 6;
 
       sectionHeading('Login & Access Control', '2.');
       subHeading('How to Login');
       bullet('Navigate to login.html and enter your username and password.');
       bullet('Your role is pre-assigned by the Admin and determines which dashboard you can access.');
       bullet('If you navigate to a page without authorization, the system redirects you to login.html.');
-      y += 2;
+      y += 3;
 
       buildTable(
         ['Role', 'Dashboard', 'Description'],
@@ -1448,11 +1497,13 @@ function downloadUserManual() {
       );
 
       // ═══════════════════════════════════
-      // PAGE – SERVICE TEAM MODULE
+      // PAGE 4 – SERVICE TEAM MODULE
       // ═══════════════════════════════════
-      checkPage(20);
+      newPage();
+
       sectionHeading('Module: Service Team (Employee)', '3.');
-      para('The Service Team module is used by field service engineers to manage active service calls, track customer complaints, record spare usage, and submit daily work reports. Dashboard: employee-dashboard.html | Role: service_team, user, admin');
+      para('The Service Team module is used by field service engineers to manage active service calls, track customer complaints, record spare usage, and submit daily work reports.');
+      metaLine('Dashboard: employee-dashboard.html  |  Role: service_team, user, admin');
 
       subHeading('Key Pages & Operations');
       buildTable(
@@ -1476,15 +1527,19 @@ function downloadUserManual() {
           ['ELT – Active Loans (elt)', 'Equipment currently on loan to customers', 'Send to SC, Set revalue & remarks'],
           ['Closed TO/SO (ecr)', 'Archive of closed Transfer & Sales Orders', 'Filter, Search, Export'],
         ],
-        { 0: { cellWidth: 45 }, 1: { cellWidth: 65 }, 2: { cellWidth: contentW - 110 } }
+        { 0: { cellWidth: 50 }, 1: { cellWidth: 71 }, 2: { cellWidth: contentW - 121 } }
       );
 
       // ═══════════════════════════════════
-      // FQC MODULE
+      // PAGE 5 – FQC & PRODUCT TEAM
       // ═══════════════════════════════════
-      sectionHeading('Module: FQC (Field Quality Control)', '4.');
-      para('The FQC team verifies the quality status of repaired equipment before it is returned to the customer, and manages non-saleable and saleable parts from a quality perspective. Dashboard: fqc-dashboard.html | Role: fqc, admin, superadmin');
+      newPage();
 
+      sectionHeading('Module: FQC (Field Quality Control)', '4.');
+      para('The FQC team verifies the quality status of repaired equipment before it is returned to the customer, and manages non-saleable and saleable parts from a quality perspective.');
+      metaLine('Dashboard: fqc-dashboard.html  |  Role: fqc, admin, superadmin');
+
+      subHeading('Pages & Operations');
       buildTable(
         ['Page', 'Purpose', 'Key Actions'],
         [
@@ -1494,15 +1549,14 @@ function downloadUserManual() {
           ['BIR FQC (fbir)', 'Branch Inventory Register for FQC division', 'View, Approve/Reject BIR'],
           ['Closed BIR FQC (fcbir)', 'Archive of completed FQC BIR entries', 'Filter, View, Theme toggle'],
         ],
-        { 0: { cellWidth: 40 }, 1: { cellWidth: 70 }, 2: { cellWidth: contentW - 110 } }
+        { 0: { cellWidth: 46 }, 1: { cellWidth: 72 }, 2: { cellWidth: contentW - 118 } }
       );
 
-      // ═══════════════════════════════════
-      // PRODUCT TEAM MODULE
-      // ═══════════════════════════════════
       sectionHeading('Module: Product Team', '5.');
-      para('The Product Team handles product-specific service operations for specialized product lines, mirroring the Service Team structure. Dashboard: pt-dashboard.html | Role: product_team, admin');
+      para('The Product Team handles product-specific service operations for specialized product lines, mirroring the Service Team structure.');
+      metaLine('Dashboard: pt-dashboard.html  |  Role: product_team, admin');
 
+      subHeading('Pages & Operations');
       buildTable(
         ['Page', 'Purpose', 'Key Actions'],
         [
@@ -1516,15 +1570,19 @@ function downloadUserManual() {
           ['Closed Activity (ptca)', 'History of completed PT activities', 'Filter, View, Paginate'],
           ['Tour Summary (ptour)', 'Field visit management with photo upload', 'Add/Edit tour, Download PDF per day, Export XLSX'],
         ],
-        { 0: { cellWidth: 45 }, 1: { cellWidth: 65 }, 2: { cellWidth: contentW - 110 } }
+        { 0: { cellWidth: 46 }, 1: { cellWidth: 72 }, 2: { cellWidth: contentW - 118 } }
       );
 
       // ═══════════════════════════════════
-      // SERVICE COORDINATOR
+      // PAGE 6 – SERVICE COORDINATOR & ADMIN (MASTER DATA)
       // ═══════════════════════════════════
-      sectionHeading('Module: Service Coordinator', '6.');
-      para('The Service Coordinator is the central command of service operations. The SC oversees all incoming SRs, assigns engineers, monitors SLAs, reviews escalations, and coordinates between customers, field team, and management. Dashboard: Sc-dashboard.html | Role: service_coordinator, admin');
+      newPage();
 
+      sectionHeading('Module: Service Coordinator', '6.');
+      para('The Service Coordinator is the central command of service operations. The SC oversees all incoming SRs, assigns engineers, monitors SLAs, reviews escalations, and coordinates between customers, field team, and management.');
+      metaLine('Dashboard: Sc-dashboard.html  |  Role: service_coordinator, admin');
+
+      subHeading('Pages & Operations');
       buildTable(
         ['Page', 'Purpose', 'Key Actions'],
         [
@@ -1536,14 +1594,12 @@ function downloadUserManual() {
           ['Closed Loan (cli)', 'Archive of returned loan items', 'Filter, View duration'],
           ['SC Completed FRN (sc-completed-frn)', 'FRNs dispatched and completed from SC view', 'Filter, View details'],
         ],
-        { 0: { cellWidth: 50 }, 1: { cellWidth: 65 }, 2: { cellWidth: contentW - 115 } }
+        { 0: { cellWidth: 48 }, 1: { cellWidth: 70 }, 2: { cellWidth: contentW - 118 } }
       );
 
-      // ═══════════════════════════════════
-      // ADMIN MODULE
-      // ═══════════════════════════════════
       sectionHeading('Module: Admin', '7.');
-      para('The Admin module has full system access. Admin users manage master data, user accounts, escalation schedules, and can view all performance data across all divisions. Dashboard: admin-dashboard.html | Role: admin, superadmin');
+      para('The Admin module has full system access. Admin users manage master data, user accounts, escalation schedules, and can view all performance data across all divisions.');
+      metaLine('Dashboard: admin-dashboard.html  |  Role: admin, superadmin');
 
       subHeading('Master Data Management');
       buildTable(
@@ -1555,8 +1611,13 @@ function downloadUserManual() {
           ['Company Section', 'Customer database — add/edit companies linked to SRs'],
           ['User Management', 'Create users, assign roles, reset passwords, deactivate accounts'],
         ],
-        { 0: { cellWidth: 50 }, 1: { cellWidth: contentW - 50 } }
+        { 0: { cellWidth: 54 }, 1: { cellWidth: contentW - 54 } }
       );
+
+      // ═══════════════════════════════════
+      // PAGE 7 – ADMIN OPERATIONS PAGES
+      // ═══════════════════════════════════
+      newPage();
 
       subHeading('Admin Operations Pages');
       buildTable(
@@ -1580,15 +1641,19 @@ function downloadUserManual() {
           ['External Repair List', 'Devices sent for third-party external repair'],
           ['AI Reports (Reports.html)', 'AI-powered analytics: charts, summaries, PDF export'],
         ],
-        { 0: { cellWidth: 60 }, 1: { cellWidth: contentW - 60 } }
+        { 0: { cellWidth: 56 }, 1: { cellWidth: contentW - 56 } }
       );
 
       // ═══════════════════════════════════
-      // REPAIR TEAM MODULE
+      // PAGE 8 – REPAIR TEAM & ESCALATION TRIGGERS
       // ═══════════════════════════════════
-      sectionHeading('Module: Repair Team', '8.');
-      para('The Repair Team module is used by internal workshop technicians who physically repair devices. They track repair jobs, manage the workshop queue, and record repair completions. Dashboard: Repair-dashboard.html | Role: repair, repair_team, admin');
+      newPage();
 
+      sectionHeading('Module: Repair Team', '8.');
+      para('The Repair Team module is used by internal workshop technicians who physically repair devices. They track repair jobs, manage the workshop queue, and record repair completions.');
+      metaLine('Dashboard: Repair-dashboard.html  |  Role: repair, repair_team, admin');
+
+      subHeading('Pages & Operations');
       buildTable(
         ['Page', 'Purpose', 'Key Actions'],
         [
@@ -1603,12 +1668,9 @@ function downloadUserManual() {
           ['OA (Rtoa)', 'Other activities: maintenance, calibration, inspection', 'Log activity, View OA records'],
           ['OMR (Rtcomr)', 'Open Miscellaneous Repair jobs in progress', 'Update status, Complete job'],
         ],
-        { 0: { cellWidth: 42 }, 1: { cellWidth: 68 }, 2: { cellWidth: contentW - 110 } }
+        { 0: { cellWidth: 44 }, 1: { cellWidth: 74 }, 2: { cellWidth: contentW - 118 } }
       );
 
-      // ═══════════════════════════════════
-      // ESCALATION SYSTEM
-      // ═══════════════════════════════════
       sectionHeading('Escalation System', '9.');
       para('The Escalation System automatically sends email alerts to managers and coordinators when service calls breach defined SLA time thresholds. Escalations are critical for ensuring timely resolution.');
 
@@ -1624,25 +1686,40 @@ function downloadUserManual() {
           ['Supplier Warranty Escalation', 'Warranty claim not followed up (Tue & Fri 8:30 PM)'],
           ['External Repair Escalation', 'External repair not completed within threshold (Daily 3:30 PM)'],
         ],
-        { 0: { cellWidth: 65 }, 1: { cellWidth: contentW - 65 } }
+        { 0: { cellWidth: 60 }, 1: { cellWidth: contentW - 60 } }
       );
 
+      // ═══════════════════════════════════
+      // PAGE 9 – ESCALATION RECIPIENTS, AI REPORTS, NOTIFICATIONS
+      // ═══════════════════════════════════
+      newPage();
+
       subHeading('Escalation Recipients');
-      para('Recipients are configured per division and per escalation type under Settings → Escalation:');
-      bullet('Level 1: Division Head / Service Coordinator');
-      bullet('Level 2: Regional Manager (if Level 1 not actioned)');
-      bullet('Level 3: Senior Management (for critical SLA breaches)');
-      y += 2;
+      doc.setFontSize(8.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...TEXT);
+      const escPrefix = 'Recipients are configured per division and per escalation type under Settings ';
+      doc.text(escPrefix, margin, y);
+      const escX = margin + doc.getTextWidth(escPrefix);
+      // Crisp vector right arrow matching "→"
+      doc.setDrawColor(...TEXT);
+      doc.setLineWidth(0.28);
+      doc.line(escX + 0.3, y - 1, escX + 3.1, y - 1);
+      doc.line(escX + 2.2, y - 1.7, escX + 3.1, y - 1);
+      doc.line(escX + 2.2, y - 0.3, escX + 3.1, y - 1);
+      doc.text(' Escalation:', escX + 3.5, y);
+      y += 6.5;
+
+      bullet('Division Head / Service Coordinator', 'Level 1: ');
+      bullet('Regional Manager (if Level 1 not actioned)', 'Level 2: ');
+      bullet('Senior Management (for critical SLA breaches)', 'Level 3: ');
+      y += 5;
 
       subHeading('Manual Trigger');
       para('Admins can manually trigger any escalation slot from the Escalation Settings page — useful for testing email delivery or forcing immediate alerts for critical situations.');
+      y += 5;
 
-      // ═══════════════════════════════════
-      // REPORTS & NOTIFICATIONS
-      // ═══════════════════════════════════
-      sectionHeading('Reports, Notifications & Settings', '10–12.');
-
-      subHeading('AI Reports (Reports.html)');
+      sectionHeading('AI Reports (Reports.html)', '10.');
       buildTable(
         ['Report Type', 'Description'],
         [
@@ -1657,25 +1734,28 @@ function downloadUserManual() {
           ['Non-Saleable Analysis', 'NS part usage and disposition trends'],
           ['Commercial Performance', 'Revenue-impact analysis including export dates'],
         ],
-        { 0: { cellWidth: 60 }, 1: { cellWidth: contentW - 60 } }
+        { 0: { cellWidth: 56 }, 1: { cellWidth: contentW - 56 } }
       );
-      para('Export options: PDF (multi-page with charts), Excel (raw data), Screenshot. Reports support date range filtering, division filtering, and AI-generated summaries with anomaly detection.');
+      para('PDF (multi-page with charts), Excel (raw data), Screenshot. Reports support date range filtering, division filtering, and AI-generated summaries with anomaly detection.', 'Export options: ');
+      y += 5;
 
-      subHeading('Notifications & Messaging');
+      sectionHeading('Notifications & Messaging', '11.');
       bullet('Notification bell in every dashboard topbar — shows unread count with red dot.');
       bullet('Types: New SR assigned, SR status updates, FRN approved, Estimation decisions, System alerts.');
       bullet('Internal messaging tool (chat bubble icon) — send messages to team members per SR/topic.');
-      y += 2;
-
-      subHeading('Settings & Configuration (Admin only)');
-      bullet('Escalation Settings: Configure IST times for each slot, enable/disable escalation types, manage recipients per division.');
-      bullet('Division Management: Add divisions, assign suppliers/models, set SLA thresholds.');
-      bullet('User Management: Create/edit/deactivate user accounts and role assignments.');
-      bullet('Email Configuration: SMTP settings for escalation email delivery.');
 
       // ═══════════════════════════════════
-      // GLOSSARY
+      // PAGE 10 – SETTINGS & GLOSSARY
       // ═══════════════════════════════════
+      newPage();
+
+      sectionHeading('Settings & Configuration (Admin only)', '12.');
+      bullet('Configure IST times for each slot, enable/disable escalation types, manage recipients per division.', 'Escalation Settings: ');
+      bullet('Add divisions, assign suppliers/models, set SLA thresholds.', 'Division Management: ');
+      bullet('Create/edit/deactivate user accounts and role assignments.', 'User Management: ');
+      bullet('SMTP settings for escalation email delivery.', 'Email Configuration: ');
+      y += 6;
+
       sectionHeading('Glossary & Key Terms', '13.');
       buildTable(
         ['Term', 'Definition'],
@@ -1701,14 +1781,36 @@ function downloadUserManual() {
           ['PFRN', 'Pending FRN — a Field Return Note not yet closed or dispatched'],
           ['IST', 'Indian Standard Time (UTC+5:30) — all escalation schedules run in IST'],
         ],
-        { 0: { cellWidth: 40 }, 1: { cellWidth: contentW - 40 } }
+        { 0: { cellWidth: 44 }, 1: { cellWidth: contentW - 44 } }
       );
 
-      // ── Add footers to remaining pages ──
+      // ── Populate Page 2: Table of Contents ──
+      doc.setPage(2);
+      let tocY = topY + 2;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13.5);
+      doc.setTextColor(...DKRED);
+      doc.text('Contents', margin, tocY);
+      doc.setDrawColor(...CRIMSON);
+      doc.setLineWidth(0.5);
+      doc.line(margin, tocY + 2.5, pageW - margin, tocY + 2.5);
+      tocY += 12;
+
+      tocEntries.forEach(entry => {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(...TEXT);
+        doc.text(entry.title, margin, tocY);
+        doc.text(String(entry.page), pageW - margin, tocY, { align: 'right' });
+        tocY += 9.8;
+      });
+
+      // ── Add running headers & footers to pages 2..N ──
       const totalPages = doc.internal.getNumberOfPages();
       for (let p = 2; p <= totalPages; p++) {
         doc.setPage(p);
-        addFooter();
+        drawHeader();
+        drawFooter(p);
       }
 
       // ── Save ──
