@@ -327,6 +327,8 @@ tr:hover td{background:var(--surface3);}
 .kb-user span{background:var(--surface2);padding:2px 6px;border-radius:6px;color:var(--soft);font-weight:600;}
 .kb-view{background:rgba(0,104,181,0.08);color:var(--accent);border:1px solid rgba(0,104,181,0.15);height:30px;border-radius:7px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.2s;font-size:11.5px;font-weight:800;font-family:'Plus Jakarta Sans',sans-serif;}
 .kb-view:hover{background:var(--accent);color:#fff;}
+.kb-edit{background:rgba(4,120,87,0.08);color:var(--green);border:1px solid rgba(4,120,87,0.18);height:30px;border-radius:7px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.2s;font-size:11.5px;font-weight:800;font-family:'Plus Jakarta Sans',sans-serif;}
+.kb-edit:hover{background:var(--green);color:#fff;}
 .view-overlay{position:fixed;inset:0;background:rgba(5,18,38,0.45);backdrop-filter:blur(4px);z-index:2100;display:none;align-items:center;justify-content:center;padding:20px}
 .view-overlay.open{display:flex}
 .view-box{background:var(--surface);width:min(680px,96vw);max-height:90vh;border-radius:16px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;overflow:hidden}
@@ -591,7 +593,10 @@ function renderKanban() {
       <div class="kb-activity">${esc(t.activity||"")}</div>
       <div class="kb-foot">
         <div class="kb-user">By <span>${esc(t.addedBy||"User")}</span></div>
-        <button class="kb-view" onclick="viewDw(` + "`" + `${t._id}` + "`" + `)" title="View Entry">View</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="kb-view" onclick="viewDw('${escAttr(t._id)}')" title="View Entry">View</button>
+          ${isTodayEntry(t.date) ? `<button class="kb-edit" onclick="editDw('${escAttr(t._id)}')" title="Edit Entry">Edit</button>` : ''}
+        </div>
       </div>
     </div>
   `).join("");
@@ -640,27 +645,43 @@ function openDwModal(){
   setTimeout(()=>document.querySelector(".row-team")?.focus(),50); 
 }
 
+function isTodayEntry(entryDate) {
+  if (!entryDate) return false;
+  const t = new Date();
+  const offset = t.getTimezoneOffset() * 60000;
+  const todayStr = new Date(t.getTime() - offset).toISOString().split("T")[0];
+  return String(entryDate).trim() === todayStr;
+}
+
 function editDw(id) {
-  editId = id;
   const entry = DW_LIST.find(t => t._id === id);
-  if(!entry) return;
-  
+  if (!entry) return;
+  if (!isTodayEntry(entry.date)) {
+    alert("You can only edit today's entries.");
+    return;
+  }
+
+  editId = id;
   clearForm();
   document.getElementById("dw-date").value = entry.date;
-  document.getElementById("dw-rows-container").innerHTML = "";
-  addDwRow();
-  
-  setTimeout(() => {
-    document.querySelector(".row-team").value = entry.team || "";
-    document.querySelector(".row-act").value = entry.activity;
-    document.querySelector(".row-from").value = entry.fromTime;
-    document.querySelector(".row-to").value = entry.toTime;
-    calcTotalHours();
-    document.querySelector(".modal-title").innerHTML = "&#9998; Edit Daily Work";
-    document.getElementById("save-btn").innerHTML = "&#128190; Update Entry";
-    document.getElementById("add-row-btn").style.display = "none";
-    document.getElementById("dw-overlay").classList.add("open"); 
-  }, 50);
+
+  const container = document.getElementById("dw-rows-container");
+  container.innerHTML = `
+    <div class="dw-row" id="row-edit">
+      <div class="field"><label>Team / Division</label><input type="text" class="row-team" list="team-options" placeholder="Team / Division" value="${escAttr(entry.team || '')}"></div>
+      <div class="field"><label>Activity</label><textarea class="row-act" placeholder="Activity done" rows="3">${esc(entry.activity || '')}</textarea></div>
+      <div class="field"><label>From</label><input type="time" class="row-from" value="${escAttr(entry.fromTime || '')}" onchange="calcTotalHours()"></div>
+      <div class="field"><label>To</label><input type="time" class="row-to" value="${escAttr(entry.toTime || '')}" onchange="calcTotalHours()"></div>
+    </div>
+  `;
+
+  calcTotalHours();
+  document.querySelector(".modal-title").innerHTML = "&#9998; Edit Daily Work";
+  document.getElementById("save-btn").innerHTML = "&#128190; Update Entry";
+  const addBtn = document.getElementById("add-row-btn");
+  if (addBtn) addBtn.style.display = "none";
+  document.getElementById("dw-overlay").classList.add("open");
+  setTimeout(() => document.querySelector(".row-team")?.focus(), 50);
 }
 function closeDwModal(){ document.getElementById("dw-overlay").classList.remove("open"); }
 function clearForm(){ ["dw-date"].forEach(id=>{const el=document.getElementById(id); if(el) el.value="";}); document.getElementById("dw-rows-container").innerHTML=""; document.getElementById("dw-total-hours").textContent="Total: 0h 0m"; showMsg(""); }
@@ -683,11 +704,12 @@ async function saveDw(){
   }
   if(!entries.length){ showMsg("Please add at least one activity row."); return; }
   
-  const btn=document.getElementById("save-btn"); btn.disabled=true; btn.textContent="Saving...";
+  const isEditing = editId !== null;
+  const btn=document.getElementById("save-btn"); btn.disabled=true; btn.textContent=isEditing?"Updating...":"Saving...";
   try{
     let durationFormatted = document.getElementById("dw-total-hours").textContent.replace("Total: ", "");
     
-    if (editId !== null) {
+    if (isEditing) {
       const payload = {
         date, team: entries[0].team,
         activity: entries[0].activity,
@@ -695,7 +717,7 @@ async function saveDw(){
         toTime: entries[0].toTime,
         dayTotal: durationFormatted
       };
-      const res = await fetch("/api/ptdw/" + editId, { method: "PUT", headers: hdrs(), body: JSON.stringify(payload) });
+      const res = await fetch("/api/ptdw/" + encodeURIComponent(editId), { method: "PUT", headers: hdrs(), body: JSON.stringify(payload) });
       if(!res.ok) {
         const json = await res.json().catch(()=>{});
         throw new Error(json?.message || "HTTP "+res.status);
@@ -728,8 +750,8 @@ async function saveDw(){
     
     closeDwModal(); 
     await renderCalendar(); 
-  }catch(e){ showMsg("Save failed: "+e.message); }
-  finally{ btn.disabled=false; btn.innerHTML="&#128190; Save Entry"; }
+  }catch(e){ showMsg((isEditing?"Update":"Save")+" failed: "+e.message); }
+  finally{ btn.disabled=false; btn.innerHTML=isEditing?"&#128190; Update Entry":"&#128190; Save Entry"; }
 }
 
 function addDwRow() {
@@ -812,6 +834,7 @@ async function deleteDw(id){
 function val(id){ return (document.getElementById(id)?.value || "").trim(); }
 function showMsg(m){ const el=document.getElementById("dw-msg"); if(!el) return; el.textContent=m; el.style.display=m?"block":"none"; }
 function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function escAttr(s){ return esc(s).replace(/'/g,"&#39;"); }
 function logout(){ sessionStorage.clear(); localStorage.clear(); window.location.href="login.html"; }
 
 document.getElementById("dw-overlay").addEventListener("click", e => {
