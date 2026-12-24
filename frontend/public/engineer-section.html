@@ -100,7 +100,7 @@
 @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
 
 /* STATS */
-.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:24px;}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px;}
 .mini-stat{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;display:flex;align-items:center;gap:12px;transition:border-color 0.2s,transform 0.2s,box-shadow 0.2s;box-shadow:0 2px 10px rgba(0,80,120,0.05);}
 .mini-stat:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,80,120,0.1);}
 .mini-stat-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;}
@@ -347,14 +347,6 @@ table.data-table tbody tr:hover td{background:rgba(0,119,204,0.03);}
       <div class="mini-stat">
         <div class="mini-stat-icon" style="background:rgba(204,0,0,0.08);">&#128683;</div>
         <div><div class="mini-stat-val" style="color:var(--red);" id="stat-inactive">0</div><div class="mini-stat-lbl">Inactive</div></div>
-      </div>
-      <div class="mini-stat">
-        <div class="mini-stat-icon" style="background:rgba(109,40,217,0.08);">&#128309;</div>
-        <div><div class="mini-stat-val" style="color:var(--purple);" id="stat-divisions">0</div><div class="mini-stat-lbl">Divisions Covered</div></div>
-      </div>
-      <div class="mini-stat">
-        <div class="mini-stat-icon" style="background:rgba(217,119,6,0.1);">&#127980;</div>
-        <div><div class="mini-stat-val" style="color:var(--amber);" id="stat-branches">0</div><div class="mini-stat-lbl">Branches Covered</div></div>
       </div>
     </div>
 
@@ -669,13 +661,9 @@ function updateStats(){
   const total    = engineers.length;
   const active   = engineers.filter(e => e.active === 'Yes').length;
   const inactive = engineers.filter(e => e.active === 'No').length;
-  const divs     = [...new Set(engineers.flatMap(e => getEngineerDivisions(e)))].length;
-  const brnch    = [...new Set(engineers.map(e => e.branch).filter(Boolean))].length;
   (document.getElementById('stat-total')||{}).textContent = total;
   (document.getElementById('stat-active')||{}).textContent = active;
   (document.getElementById('stat-inactive')||{}).textContent = inactive;
-  (document.getElementById('stat-divisions')||{}).textContent = divs;
-  (document.getElementById('stat-branches')||{}).textContent = brnch;
   (document.getElementById('sidebar-count')||{}).textContent = total;
 }
 
