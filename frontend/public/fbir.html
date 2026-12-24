@@ -407,10 +407,7 @@ table.ns-table tbody tr:last-child td{border-bottom:none;}
           </div>
           <div class="form-group">
             <label>Accessory Changes</label>
-            <select id="f-acc-changes">
-              <option value="">Select</option>
-              <option>Yes</option><option>No</option>
-            </select>
+            <input type="text" id="f-acc-changes"/>
           </div>
           <div class="form-group">
             <label>Accessory Details</label>
@@ -418,10 +415,7 @@ table.ns-table tbody tr:last-child td{border-bottom:none;}
           </div>
           <div class="form-group">
             <label>User Manual Update</label>
-            <select id="f-manual-update">
-              <option value="">Select</option>
-              <option>Yes</option><option>No</option>
-            </select>
+            <input type="text" id="f-manual-update"/>
           </div>
           <div class="form-group">
             <label>FQC Remarks</label>
@@ -998,7 +992,6 @@ async function saveBIR(){
   const payload={};
   FIELDS.forEach(f=>{const el=document.getElementById(FIELD_MAP[f]);if(el)payload[f]=el.value;});
   if(!payload.status) payload.status = 'TS Pending';
-  payload.accChanges=normalizeAccChangesValue(payload.accChanges);
   try{
     if(editingId){
       let res;

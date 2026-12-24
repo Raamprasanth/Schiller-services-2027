@@ -52,16 +52,7 @@ function normalizeStatus(status) {
 }
 
 function normalizeAccChanges(value) {
-  const text = String(value || '').trim();
-  if (!text) return '';
-  const allowed = ['No Change', 'Added', 'Removed', 'Replaced'];
-  const match = allowed.find(option => option.toLowerCase() === text.toLowerCase());
-  if (match) return match;
-
-  const compact = text.toLowerCase().replace(/[\s_-]+/g, '');
-  if (['no', 'none', 'nil', 'na', 'n/a', 'nochange', 'unchanged'].includes(compact)) return 'No Change';
-  if (['yes', 'y', 'change', 'changed', 'changes', 'accessorychange', 'accessorychanges'].includes(compact)) return 'Added';
-  return '';
+  return String(value || '').trim();
 }
 
 function normalizeBirBody(body = {}) {

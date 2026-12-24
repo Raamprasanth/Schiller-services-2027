@@ -30,7 +30,7 @@ const ptBirSchema = new mongoose.Schema(
     hwChanges: { type: String, trim: true, default: '' },
     hwChangeRemarks: { type: String, trim: true, default: '' },
 
-    accChanges: { type: String, enum: ['No Change', 'Added', 'Removed', 'Replaced', ''], default: '' },
+    accChanges: { type: String, trim: true, default: '' },
     accDetails: { type: String, trim: true, default: '' },
     accChangeRemarks: { type: String, trim: true, default: '' },
 

@@ -19,7 +19,7 @@ const aClosedBirSchema = new mongoose.Schema(
     swChangeRemarks: { type: String, trim: true, default: '' },
     hwChanges: { type: String, trim: true, default: '' },
     hwChangeRemarks: { type: String, trim: true, default: '' },
-    accChanges: { type: String, enum: ['No Change', 'Added', 'Removed', 'Replaced', ''], default: '' },
+    accChanges: { type: String, trim: true, default: '' },
     accDetails: { type: String, trim: true, default: '' },
     accChangeRemarks: { type: String, trim: true, default: '' },
     userManualUpdate: { type: String, trim: true, default: '' },
