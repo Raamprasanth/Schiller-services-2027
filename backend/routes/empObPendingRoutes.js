@@ -100,6 +100,12 @@ router.get('/', protect, async (req, res) => {
         unitSl: r.unitSl || svc.unitSl || '',
         partNo: r.partNo || svc.partNo || '',
         defPartSno: r.defPartSno || svc.defPartSno || '',
+        branch: r.branch || svc.branch || r.reg || svc.reg || '',
+        bscon: r.bscon || svc.bscon || '',
+        rtobSent: Boolean(r.rtobSent || svc.rtobSent),
+        rtobCompleted: Boolean(r.rtobCompleted || svc.rtobCompleted),
+        srEscalationQueuedAt: r.srEscalationQueuedAt || svc.srEscalationQueuedAt || null,
+        toEscalationQueuedAt: r.toEscalationQueuedAt || svc.toEscalationQueuedAt || null,
         pdOb: calcPendingDays(r.entryDate),
       };
     }));
