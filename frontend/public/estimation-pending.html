@@ -62,13 +62,14 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .page-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--text);}
 .content{flex:1;padding:20px 24px;overflow-y:auto;}
 .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}
-.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);transition:all 0.2s;position:relative;overflow:hidden;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);transition:all 0.2s;position:relative;overflow:hidden;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;cursor:pointer;}
 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:11px 11px 0 0;}
 .sc-blue::before{background:linear-gradient(90deg,#0068b5,#0ea5e9);}
 .sc-amber::before{background:linear-gradient(90deg,#b45309,#d97706);}
 .sc-red::before{background:linear-gradient(90deg,#b91c1c,#dc2626);}
 .sc-green::before{background:linear-gradient(90deg,#047857,#059669);}
 .stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);}
+.stat-card.card-active{outline:2.5px solid var(--accent);outline-offset:2px;transform:translateY(-2px);box-shadow:var(--shadow-md);}
 .stat-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;margin-bottom:0;grid-column:1;grid-row:1;}
 .si-blue{background:rgba(0,104,181,0.1);}.si-amber{background:rgba(180,83,9,0.1);}.si-red{background:rgba(185,28,28,0.1);}.si-green{background:rgba(4,120,87,0.1);}
 .stat-label{font-size:8.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:2px;grid-column:2;grid-row:1;align-self:center;}
@@ -92,8 +93,16 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .btn-xs.upd:hover{background:rgba(0,104,181,0.1);}
 .btn-xs.del{color:var(--red);border-color:rgba(185,28,28,0.3);}
 .btn-xs.del:hover{background:var(--red-bg);border-color:var(--red);}
-.btn-xs.sr-queued{color:var(--red);border-color:rgba(185,28,28,0.3);background:var(--red-bg);}
-.btn-xs.sr-queued:hover{background:rgba(185,28,28,0.12);border-color:var(--red);color:var(--red);}
+.btn-xs.repair-state{min-width:34px;padding:4px 8px;font-weight:800;}
+.repair-pending{color:var(--amber)!important;border-color:rgba(180,83,9,0.35)!important;background:var(--amber-bg)!important;}
+.repair-sent{color:var(--accent)!important;border-color:rgba(0,104,181,0.3)!important;background:var(--accent3)!important;}
+.repair-complete{color:var(--green)!important;border-color:rgba(4,120,87,0.3)!important;background:var(--green-bg)!important;}
+.btn-xs.sr-queued,.btn-xs.dr-queued,.btn-xs.to-queued{color:var(--red);border-color:rgba(185,28,28,0.3);background:var(--red-bg);}
+.btn-xs.sr-queued:hover,.btn-xs.dr-queued:hover,.btn-xs.to-queued:hover{background:rgba(185,28,28,0.12);border-color:var(--red);color:var(--red);}
+.btn-xs.dr-action{color:var(--green);border-color:rgba(4,120,87,0.3);background:var(--green-bg);}
+.btn-xs.dr-action:hover{background:rgba(4,120,87,0.12);color:var(--green);border-color:rgba(4,120,87,0.38);}
+.btn-xs.to-action{color:#7c3aed;border-color:rgba(124,58,237,0.28);background:rgba(124,58,237,0.08);}
+.btn-xs.to-action:hover{background:rgba(124,58,237,0.14);color:#6d28d9;border-color:rgba(124,58,237,0.38);}
 .btn:disabled{opacity:0.5;cursor:not-allowed;}
 .table-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);}
 .table-top{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface3);}
@@ -490,10 +499,10 @@ table.est-table tbody tr:last-child td{border-bottom:none;}
   </div>
   <div class="content">
     <div class="stats-row">
-      <div class="stat-card sc-blue"><div class="stat-icon si-blue">&#128202;</div><div class="stat-label">Total Estimation</div><div class="stat-value" id="stat-total">-</div><div class="stat-sub">Active records</div></div>
-      <div class="stat-card sc-red"><div class="stat-icon si-red">&#128308;</div><div class="stat-label">Critical (&gt;60 days)</div><div class="stat-value" id="stat-high">-</div><div class="stat-sub">Needs immediate follow-up</div></div>
-      <div class="stat-card sc-amber"><div class="stat-icon si-amber">&#9888;</div><div class="stat-label">Repair Orders</div><div class="stat-value" id="stat-repair">-</div><div class="stat-sub">Order Type: Repair</div></div>
-      <div class="stat-card sc-green"><div class="stat-icon si-green">&#9989;</div><div class="stat-label">New Orders</div><div class="stat-value" id="stat-new">-</div><div class="stat-sub">Order Type: New</div></div>
+      <div class="stat-card sc-blue card-active" onclick="filterByCard('all')"><div class="stat-icon si-blue">&#128202;</div><div class="stat-label">Total Estimation</div><div class="stat-value" id="stat-total">-</div><div class="stat-sub">Active records</div></div>
+      <div class="stat-card sc-green" onclick="filterByCard('normal')"><div class="stat-icon si-green">&#9989;</div><div class="stat-label">Normal (&lt;15 days)</div><div class="stat-value" id="stat-new">-</div><div class="stat-sub">Fresh pending entries</div></div>
+      <div class="stat-card sc-amber" onclick="filterByCard('warning')"><div class="stat-icon si-amber">&#9888;</div><div class="stat-label">Warning (15-30 days)</div><div class="stat-value" id="stat-repair">-</div><div class="stat-sub">Needs follow-up</div></div>
+      <div class="stat-card sc-red" onclick="filterByCard('critical')"><div class="stat-icon si-red">&#128308;</div><div class="stat-label">Critical (&gt;30 days)</div><div class="stat-value" id="stat-high">-</div><div class="stat-sub">Needs immediate action</div></div>
     </div>
     <div class="filter-bar">
       <div class="fgroup"><label>From</label><input type="date" class="f-input" id="fl-from" style="width:135px;" onchange="applyFilters()"/></div>
@@ -511,9 +520,9 @@ table.est-table tbody tr:last-child td{border-bottom:none;}
       <div class="fgroup"><label>Pend Days</label>
         <select class="f-select" id="fl-pdays" onchange="applyFilters()">
           <option value="">All</option>
-          <option value="high">&gt;60 days</option>
-          <option value="mid">20-60 days</option>
-          <option value="low">&lt;20 days</option>
+          <option value="high">&gt;30 days</option>
+          <option value="mid">15-30 days</option>
+          <option value="low">&lt;15 days</option>
         </select>
       </div>
       <div class="fgroup"><label>Engineer</label>
@@ -535,28 +544,29 @@ table.est-table tbody tr:last-child td{border-bottom:none;}
       <div class="table-wrap">
         <table class="est-table">
           <thead><tr>
-            <th onclick="sortBy('entryDate')">Entry Date &#8645;</th>
-            <th onclick="sortBy('scReNo')">SC Ref No &#8645;</th>
-            <th onclick="sortBy('scEng')">SC Eng &#8645;</th>
-            <th onclick="sortBy('frnNo')">FRN No &#8645;</th>
-            <th onclick="sortBy('branch')">Branch &#8645;</th>
-            <th onclick="sortBy('eng')">Engineer &#8645;</th>
-            <th onclick="sortBy('custName')">Customer &#8645;</th>
-            <th onclick="sortBy('model')">Model &#8645;</th>
-            <th onclick="sortBy('unitSts')">Unit Sts &#8645;</th>
-            <th onclick="sortBy('defMod')">Def Mod / Brd &#8645;</th>
-            <th onclick="sortBy('defGir')">Def GIR No &#8645;</th>
-            <th onclick="sortBy('estAmount')">Est. Amount &#8645;</th>
-            <th onclick="sortBy('orderType')">Order Type &#8645;</th>
-            <th onclick="sortBy('estRaEng')">RA Engineer &#8645;</th>
-            <th onclick="sortBy('pdEst')">Pend Days &#8645;</th>
+            <th style="width:46px;">ID <span class="si">&#8693;</span></th>
+            <th>Action</th>
+            <th onclick="sortBy('entryDate')">Entry Date <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('scReNo')">SC RNO <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('scEng')">SC Engineer <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('frnNo')">FRN Number <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('defGir')">Def Gir No <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('defMod')">Def Mod/BRD <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('unitSl')">Unit SL NO <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('partNo')">Part Number <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('custName')">Customer Name <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('model')">Model <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('unitSts')">Unit Status <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('bscon')">BSCON <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('pdEst')">Pend Days <span class="si">&#8693;</span></th>
             <th>Repair</th>
             <th>Spares Req</th>
-            <th>TO ES</th>
-            <th>Action</th>
+            <th>To ES</th>
           </tr></thead>
           <tbody id="est-tbody">
-            <tr class="loading-row"><td colspan="19"><span class="spin"></span>Loading from database...</td></tr>
+            <tr class="loading-row"><td colspan="20"><span class="spin"></span>Loading from database...</td></tr>
           </tbody>
         </table>
       </div>
@@ -584,7 +594,7 @@ let currentToRecord=null, currentToRows=[];
   if(u.name){
     (document.getElementById('admin-name')||{}).textContent =u.name;
     (document.getElementById('admin-avatar')||{}).textContent =u.name.charAt(0).toUpperCase();
-    (document.getElementById('admin-role')||{}).textContent =(u.role==='admin'||u.role==='superadmin')?'Administrator':'Field Engineer';
+    (document.getElementById('admin-role')||{}).textContent = 'Administrator';
   }
   if (typeof toggleSF === 'function') toggleSF(true);
   (document.getElementById('topbar-date')||{}).textContent =new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
@@ -800,7 +810,7 @@ async function loadData(){
     populateEngFilter(); applyFilters(); updateStats();
     showToast('Loaded '+allRecords.length+' record'+(allRecords.length!==1?'s':''),'info');
   } catch(e){
-    document.getElementById('est-tbody').innerHTML=`<tr class="loading-row"><td colspan="19" style="color:var(--red);">&#9888; Could not load: ${esc(e.message)}</td></tr>`;
+    document.getElementById('est-tbody').innerHTML=`<tr class="loading-row"><td colspan="20" style="color:var(--red);">&#9888; Could not load: ${esc(e.message)}</td></tr>`;
     showToast('Load failed: '+e.message,'err');
   }
 }
@@ -816,12 +826,26 @@ function populateEngFilter(){
 
 function updateStats(){
   (document.getElementById('stat-total')||{}).textContent = allRecords.length;
-  (document.getElementById('stat-high')||{}).textContent = allRecords.filter(s=>s.pdEst>20).length;
-  (document.getElementById('stat-repair')||{}).textContent = allRecords.filter(s=>s.pdEst>=10&&s.pdEst<=20).length;
-  (document.getElementById('stat-normal')||{}).textContent = allRecords.filter(s=>s.pdEst<10).length;
+  (document.getElementById('stat-new')||{}).textContent = allRecords.filter(s=>s.pdEst<15).length;
+  (document.getElementById('stat-repair')||{}).textContent = allRecords.filter(s=>s.pdEst>=15&&s.pdEst<=30).length;
+  (document.getElementById('stat-high')||{}).textContent = allRecords.filter(s=>s.pdEst>30).length;
 }
 
 function clearDates(){ document.getElementById('fl-from').value=''; document.getElementById('fl-to').value=''; applyFilters(); }
+
+let _activeCardFilter = 'all';
+function filterByCard(type) {
+  _activeCardFilter = type;
+  document.querySelectorAll('.stats-row .stat-card').forEach(c => c.classList.remove('card-active'));
+  const idx = {all:0,normal:1,warning:2,critical:3}[type];
+  if(idx !== undefined) {
+    const cards = document.querySelectorAll('.stats-row .stat-card');
+    if(cards[idx]) cards[idx].classList.add('card-active');
+  }
+  applyFilters();
+  const card = document.querySelector('.table-card');
+  if(card) window.scrollTo({top: card.offsetTop - 10, behavior:'smooth'});
+}
 
 function applyFilters(){
   const q=document.getElementById('tbl-search').value.trim().toLowerCase();
@@ -833,15 +857,20 @@ function applyFilters(){
   filtered=allRecords.filter(s=>{
     const isSO = s.estStatus === 'SO Pending' || s.repType === 'BS/SO' || ['New', 'Repair', 'Exchange'].includes(s.estStatus) || !!s.orderType || !!s.estNo || s.source === 'ob' || s.source === 'frn';
     if (!isSO) return false;
+    const pd=Number(s.pdEst||0);
+    if(_activeCardFilter==='normal' && !(pd<15)) return false;
+    if(_activeCardFilter==='warning' && !(pd>=15&&pd<=30)) return false;
+    if(_activeCardFilter==='critical' && !(pd>30)) return false;
     const mQ=!q||Object.values(s).some(v=>String(v||'').toLowerCase().includes(q));
-    const mF=!from||(s.entryDate&&s.entryDate>=from);
-    const mT=!to||(s.entryDate&&s.entryDate<=to);
+    const entry=String(s.entryDate||'').slice(0,10);
+    const mF=!from||(entry&&entry>=from);
+    const mT=!to||(entry&&entry<=to);
     const mO=!ot||(s.orderType===ot||s.estStatus===ot);
     const mE=!eng||(s.eng===eng||s.scEng===eng||s.estRaEng===eng);
     let mP=true;
-    if(pdays==='high') mP=s.pdEst>60;
-    if(pdays==='mid')  mP=s.pdEst>=20&&s.pdEst<=60;
-    if(pdays==='low')  mP=s.pdEst<20;
+    if(pdays==='high') mP=pd>30;
+    if(pdays==='mid')  mP=pd>=15&&pd<=30;
+    if(pdays==='low')  mP=pd<15;
     return mQ&&mF&&mT&&mO&&mE&&mP;
   });
   sortArr(); currentPage=1; renderTable();
@@ -1077,50 +1106,49 @@ function renderTable(){
   if(currentPage>pages) currentPage=pages;
   const slice=filtered.slice((currentPage-1)*perPage,currentPage*perPage);
   (document.getElementById('count-chip')||{}).textContent =total+' entr'+(total===1?'y':'ies');
+  const renderRepairBtn = (id, isSent, isCompleted) => {
+    const cls = isCompleted ? 'repair-complete' : isSent ? 'repair-sent' : 'repair-pending';
+    const lbl = isCompleted ? 'RC' : isSent ? 'RS' : 'RP';
+    const title = isCompleted ? 'Repair completed' : isSent ? 'Sent to RT OB' : 'Send to RT OB';
+    return `<button class="btn-xs repair-state ${cls}" onclick="openRepairModal('${id}')" title="${title}">${lbl}</button>`;
+  };
   const tbody=document.getElementById('est-tbody');
   if(!slice.length){
-    tbody.innerHTML=`<tr><td colspan="19"><div class="empty-st">
+    tbody.innerHTML=`<tr><td colspan="20"><div class="empty-st">
       <div class="ei">EST</div>
       <div class="et">${allRecords.length?'No records match the current filters':'No Estimation Pending Records'}</div>
       <div class="es">${allRecords.length?'Try clearing the filters.':'Records will appear here when saved from OB Pending.'}</div>
     </div></td></tr>`;
   } else {
-    tbody.innerHTML=slice.map(s=>{
+    tbody.innerHTML=slice.map((s,i)=>{
       const rowId=s._id||s.id;
-      const pdClass=s.pdEst>60?'pday-high':s.pdEst>=20?'pday-mid':'pday-ok';
-      const amt=s.estAmount?'Rs. '+Number(s.estAmount).toLocaleString('en-IN'):'-';
-      const ot=s.orderType||s.estStatus||'-';
-      const otClass=ot==='Approved'?'sp-approved':ot==='Rejected'?'sp-rejected':ot==='New'?'sp-review':ot==='Repair'?'sp-pending':'sp-hold';
-      const repairBadge=s.rtfrnCompleted
-        ?'<span style="display:inline-flex;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:rgba(4,120,87,0.1);color:#047857;border:1px solid rgba(4,120,87,0.3);">RC</span>'
-        :(s.rtobSent||s.rtfrnSent)
-          ?'<span style="display:inline-flex;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:rgba(0,104,181,0.1);color:#0068b5;border:1px solid rgba(0,104,181,0.3);">RT</span>'
-          :'<span style="color:var(--muted);font-size:11px;">-</span>';
+      const repairBadge=renderRepairBtn(rowId,!!(s.rtobSent||s.rtfrnSent),!!(s.rtobCompleted||s.rtfrnCompleted));
       return`<tr>
+        <td class="mono" style="color:var(--muted);">${(currentPage-1)*perPage+i+1}</td>
+        <td>
+          <div style="display:flex;gap:4px;">
+            <button class="btn-xs upd" onclick="openUpdate('${rowId}')" title="Edit">&#9999;&#65039;</button>
+            <button class="btn-xs del" onclick="deleteRecord('${rowId}', this)" title="Delete">&#128465; Del</button>
+          </div>
+        </td>
         <td style="font-size:11px;color:var(--soft);">${fmtDate(s.entryDate)}</td>
         <td style="font-weight:600;color:var(--accent2);">${esc(s.scReNo||'-')}</td>
         <td>${esc(s.scEng||'-')}</td>
         <td class="mono" style="color:var(--accent);">${esc(s.frnNo||'-')}</td>
-        <td><span class="branch-tag">${esc(s.branch||s.reg||'-')}</span></td>
-        <td>${esc(s.eng||'-')}</td>
+        <td><span class="gir-badge">${esc(s.defGir||'-')}</span></td>
+        <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">${esc(s.defMod||'-')}</td>
+        <td class="mono">${esc(s.unitSl||'-')}</td>
+        <td>${esc(s.partNo||'-')}</td>
         <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">${esc(s.custName||s.customer||'-')}</td>
         <td style="font-weight:600;color:var(--accent2);">${esc(s.model||'-')}</td>
         <td><span class="s-pill ${s.unitSts==='OW'?'sp-hold':'sp-pending'}">${esc(s.unitSts||'-')}</span></td>
-        <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">${esc(s.defMod||'-')}</td>
-        <td class="mono" style="color:var(--muted);">${esc(s.defGir||'-')}</td>
-        <td class="amount-cell">${amt}</td>
-        <td><span class="s-pill ${otClass}">${esc(ot)}</span></td>
-        <td>${esc(s.estRaEng||'-')}</td>
+        <td>${esc(s.eng||'-')}</td>
+        <td><span class="branch-tag">${esc(s.branch||s.reg||'-')}</span></td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--soft);" title="${esc(s.bscon||'-')}">${esc(s.bscon||'-')}</td>
         <td style="font-weight:600;color:var(--accent2);">${s.pdEst} days</td>
         <td>${repairBadge}</td>
-        <td><button class="btn-xs ${s.srEscalationQueuedAt?'sr-queued':'repair'}" onclick="queueSrEscalation('${rowId}')">DR</button></td>
-        <td><button class="btn-xs ${s.toEscalationQueuedAt?'sr-queued':'repair'}" onclick="openToEscalationModal('${rowId}')">TO</button></td>
-        <td>
-          <div style="display:flex;gap:4px;">
-            <button class="btn-xs upd" onclick="openUpdate('${rowId}')" title="View">&#128065; View</button>
-            <button class="btn-xs del" onclick="deleteRecord('${rowId}', this)" title="Delete">&#128465; Del</button>
-          </div>
-        </td>
+        <td><button class="btn-xs ${s.srEscalationQueuedAt?'dr-queued':'dr-action'}" onclick="queueSrEscalation('${rowId}')" title="${s.srEscalationQueuedAt?'Already queued for DR escalation':'Queue to DR escalation'}">DR</button></td>
+        <td><button class="btn-xs ${s.toEscalationQueuedAt?'to-queued':'to-action'}" onclick="openToEscalationModal('${rowId}')" title="${s.toEscalationQueuedAt?'Already queued for TO Escalation':'Queue to TO Escalation'}">TO</button></td>
       </tr>`;
     }).join('');
   }

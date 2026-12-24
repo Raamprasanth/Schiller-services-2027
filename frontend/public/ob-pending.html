@@ -61,19 +61,20 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .page-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--text)}
 .content{flex:1;padding:20px 24px;overflow-y:auto}
 .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
-.stat-card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);transition:all .2s;position:relative;overflow:hidden;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start}
+.stat-card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);transition:all .2s;position:relative;overflow:hidden;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;cursor:pointer}
 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:11px 11px 0 0}
 .sc-blue::before{background:linear-gradient(90deg,#0068b5,#0ea5e9)}
 .sc-amber::before{background:linear-gradient(90deg,#b45309,#d97706)}
 .sc-red::before{background:linear-gradient(90deg,#b91c1c,#dc2626)}
 .sc-green::before{background:linear-gradient(90deg,#047857,#059669)}
 .stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.stat-card.card-active{outline:2.5px solid var(--accent);outline-offset:2px;transform:translateY(-2px);box-shadow:var(--shadow-md)}
 .stat-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;grid-column:1;grid-row:1}
 .si-blue{background:rgba(0,104,181,.1)}.si-amber{background:rgba(180,83,9,.1)}.si-red{background:rgba(185,28,28,.1)}.si-green{background:rgba(4,120,87,.1)}
 .stat-label{font-size:8.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;grid-column:2;grid-row:1;align-self:center}
 .stat-value{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--text);line-height:1;grid-column:1 / span 2;grid-row:2;margin-top:6px}
 .stat-sub{font-size:9px;color:var(--muted);margin-top:2px;grid-column:1 / span 2;grid-row:3}
-.filter-bar{background:#fff;border:1px solid var(--border);border-radius:11px;padding:14px 18px;margin-bottom:16px;box-shadow:var(--shadow);display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.filter-bar{background:#fff;border:1px solid var(--border);border-radius:11px;padding:14px 18px;margin-bottom:16px;box-shadow:var(--shadow);display:none;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .fgroup{display:flex;flex-direction:column;gap:5px}
 .fgroup label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .f-input,.f-select{padding:7px 10px;border:1.5px solid var(--border);border-radius:7px;font-size:12px;font-family:'Plus Jakarta Sans',sans-serif;color:var(--text);background:var(--surface);outline:none;transition:border-color .2s}
@@ -91,6 +92,13 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .btn-xs.view{color:var(--accent);border-color:rgba(0,104,181,.35);background:rgba(0,104,181,.04)}
 .btn-xs.est{color:var(--amber);border-color:rgba(180,83,9,.35);background:rgba(180,83,9,.06)}
 .btn-xs.done{color:var(--green);border-color:rgba(4,120,87,.35);background:rgba(4,120,87,.06)}
+.btn-xs.upd{color:var(--accent);border-color:rgba(0,104,181,.3);background:var(--accent3)}.btn-xs.upd:hover{background:rgba(0,104,181,.1)}
+.btn-xs.del{color:var(--red);border-color:rgba(185,28,28,.3)}.btn-xs.del:hover{background:var(--red-bg);border-color:var(--red)}
+.btn-xs.repair-state{min-width:34px;padding:4px 8px;font-weight:800;cursor:default}
+.repair-pending{color:var(--amber)!important;border-color:rgba(180,83,9,.35)!important;background:var(--amber-bg)!important}
+.repair-sent{color:var(--accent)!important;border-color:rgba(0,104,181,.3)!important;background:var(--accent3)!important}
+.repair-complete{color:var(--green)!important;border-color:rgba(4,120,87,.3)!important;background:var(--green-bg)!important}
+.btn-xs.dr-queued,.btn-xs.to-queued{color:var(--red);border-color:rgba(185,28,28,.3);background:var(--red-bg)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .table-card{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
 .table-top{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface3)}
@@ -124,7 +132,7 @@ table.ob-table tbody tr:last-child td{border-bottom:none}
 .sp-ow{background:var(--purple-bg);color:var(--purple)}.sp-ow::before{background:var(--purple)}
 .sp-lamc{background:rgba(194,85,10,.08);color:#9a3412}.sp-lamc::before{background:#9a3412}
 .sp-other{background:var(--teal-bg);color:var(--teal)}.sp-other::before{background:var(--teal)}
-.region-tag{background:var(--teal-bg);color:var(--teal);padding:2px 7px;border-radius:9px;font-size:9.5px;font-weight:700}
+.region-tag,.branch-tag{background:var(--teal-bg);color:var(--teal);padding:2px 7px;border-radius:9px;font-size:9.5px;font-weight:700}
 .pday-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700}
 .pday-high{background:var(--red-bg);color:var(--red)}.pday-mid{background:var(--amber-bg);color:var(--amber)}.pday-ok{background:var(--green-bg);color:var(--green)}
 .chip{display:inline-flex;align-items:center;background:var(--accent3);border:1px solid rgba(0,104,181,.15);border-radius:5px;padding:2px 7px;font-size:10px;color:var(--accent);font-weight:600}
@@ -289,7 +297,7 @@ table.ob-table tbody tr:last-child td{border-bottom:none}
         <span>Operations</span><span class="sep">&#8250;</span>
         <span>OB Pending</span>
       </div>
-      <div class="page-title">Estimation</div>
+      <div class="page-title">OB Pending</div>
     </div>
     <div style="display:flex;align-items:center;gap:9px;">
       <span style="font-size:11.5px;color:var(--muted);" id="topbar-date"></span>
@@ -300,10 +308,10 @@ table.ob-table tbody tr:last-child td{border-bottom:none}
 
   <div class="content">
     <div class="stats-row">
-      <div class="stat-card sc-blue"><div class="stat-icon si-blue">&#128202;</div><div class="stat-label">Total OB Pending</div><div class="stat-value" id="stat-total">-</div><div class="stat-sub">All employee divisions</div></div>
-      <div class="stat-card sc-red"><div class="stat-icon si-red">&#128308;</div><div class="stat-label">High (&gt;90 days)</div><div class="stat-value" id="stat-high">-</div><div class="stat-sub">Needs immediate action</div></div>
-      <div class="stat-card sc-amber"><div class="stat-icon si-amber">&#9888;</div><div class="stat-label">Medium (30-90 days)</div><div class="stat-value" id="stat-mid">-</div><div class="stat-sub">Monitor closely</div></div>
-      <div class="stat-card sc-green"><div class="stat-icon si-green">&#9989;</div><div class="stat-label">Low (&lt;30 days)</div><div class="stat-value" id="stat-low">-</div><div class="stat-sub">Within acceptable range</div></div>
+      <div class="stat-card sc-blue card-active" onclick="filterByCard('all')"><div class="stat-icon si-blue">&#128202;</div><div class="stat-label">Total OB Pending</div><div class="stat-value" id="stat-total">-</div><div class="stat-sub">Active records</div></div>
+      <div class="stat-card sc-green" onclick="filterByCard('normal')"><div class="stat-icon si-green">&#9989;</div><div class="stat-label">Normal (&lt;3 days)</div><div class="stat-value" id="stat-low">-</div><div class="stat-sub">Fresh pending entries</div></div>
+      <div class="stat-card sc-amber" onclick="filterByCard('warning')"><div class="stat-icon si-amber">&#9888;</div><div class="stat-label">Warning (3 - 5 days)</div><div class="stat-value" id="stat-mid">-</div><div class="stat-sub">Needs follow-up</div></div>
+      <div class="stat-card sc-red" onclick="filterByCard('critical')"><div class="stat-icon si-red">&#128308;</div><div class="stat-label">Critical (&gt;5 days)</div><div class="stat-value" id="stat-high">-</div><div class="stat-sub">Needs immediate action</div></div>
     </div>
 
     <div class="filter-bar">
@@ -320,28 +328,25 @@ table.ob-table tbody tr:last-child td{border-bottom:none}
       <div class="fgroup">
         <label>Unit Status</label>
         <select class="f-select" id="fl-unitsts" onchange="applyFilters()">
-          <option value="">All Statuses</option>
+          <option value="">All</option>
           <option value="OW">OW</option>
           <option value="LAMC">LAMC</option>
-          <option value="CAMC">CAMC</option>
-          <option value="IW">IW</option>
-          <option value="EW">EW</option>
         </select>
       </div>
       <div class="fgroup">
-        <label>Pending Days</label>
+        <label>Pend Days</label>
         <select class="f-select" id="fl-pdays" onchange="applyFilters()">
           <option value="">All</option>
-          <option value="high">High (&gt;90)</option>
-          <option value="mid">Medium (30-90)</option>
-          <option value="low">Low (&lt;30)</option>
+          <option value="high">&gt;5 days</option>
+          <option value="mid">3-5 days</option>
+          <option value="low">&lt;3 days</option>
         </select>
       </div>
     </div>
 
     <div class="table-card">
       <div class="table-top">
-        <div class="table-title">Estimation Records <span class="count-chip" id="count-chip">- entries</span></div>
+        <div class="table-title">OB Pending Records <span class="count-chip" id="count-chip">- entries</span></div>
         <div class="toolbar-r">
           <div class="show-row">Show
             <select class="f-select" id="per-page" onchange="currentPage=1;renderTable()" style="padding:6px 8px;">
@@ -359,21 +364,26 @@ table.ob-table tbody tr:last-child td{border-bottom:none}
         <table class="ob-table">
           <thead>
             <tr>
-              <th onclick="sortBy('entryDate')">Entry Date</th>
-              <th onclick="sortBy('scReNo')">SC Ref No</th>
-              <th onclick="sortBy('scEng')">SC Engineer</th>
-              <th onclick="sortBy('frnNo')">FRN No</th>
-              <th onclick="sortBy('branch')">Branch</th>
-              <th onclick="sortBy('eng')">Engineer</th>
-              <th onclick="sortBy('custName')">Customer</th>
-              <th onclick="sortBy('model')">Model</th>
-              <th onclick="sortBy('unitSts')">Unit Status</th>
-              <th onclick="sortBy('defMod')">Def Mod / Board</th>
-              <th onclick="sortBy('defGir')">Def GIR No</th>
-              <th onclick="sortBy('typeWork')">Type Work</th>
-              <th onclick="sortBy('pdOb')">Pending Days</th>
-              <th onclick="sortBy('obStatus')">Status</th>
+              <th style="width:46px;">ID <span class="si">&#8693;</span></th>
               <th>Action</th>
+              <th onclick="sortBy('entryDate')">Entry Date <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('scReNo')">SC RNO <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('scEng')">SC Engineer <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('frnNo')">FRN Number <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('defGir')">Def Gir No <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('defMod')">Def Mod/BRD <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('unitSl')">Unit SL NO <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('partNo')">Part Number <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('custName')">Customer Name <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('model')">Model <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('unitSts')">Unit Status <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('bscon')">BSCON <span class="si">&#8693;</span></th>
+              <th onclick="sortBy('pdOb')">Pend Days <span class="si">&#8693;</span></th>
+              <th>Repair</th>
+              <th>Spares Req</th>
+              <th>To ES</th>
             </tr>
           </thead>
           <tbody id="ob-tbody"></tbody>
@@ -435,7 +445,7 @@ function normalizeRecord(row){
 }
 
 function setLoading(){
-  document.getElementById('ob-tbody').innerHTML = '<tr class="loading-row"><td colspan="15"><span class="spin"></span>Loading records...</td></tr>';
+  document.getElementById('ob-tbody').innerHTML = '<tr class="loading-row"><td colspan="20"><span class="spin"></span>Loading records...</td></tr>';
 }
 
 async function loadOBPending(){
@@ -451,7 +461,7 @@ async function loadOBPending(){
     updateStats();
     showToast('Loaded ' + allRecords.length + ' record' + (allRecords.length === 1 ? '' : 's'), 'info');
   }catch(err){
-    document.getElementById('ob-tbody').innerHTML = '<tr class="loading-row"><td colspan="15" style="color:var(--red);">&#9888; Could not load: ' + esc(err.message) + '</td></tr>';
+    document.getElementById('ob-tbody').innerHTML = '<tr class="loading-row"><td colspan="20" style="color:var(--red);">&#9888; Could not load: ' + esc(err.message) + '</td></tr>';
     showToast('Load failed: ' + err.message, 'err');
   }
 }
@@ -466,15 +476,29 @@ function populateBranchFilter(){
 
 function updateStats(){
   (document.getElementById('stat-total')||{}).textContent = allRecords.length;
-  (document.getElementById('stat-high')||{}).textContent = allRecords.filter(r => r.pdOb > 90).length;
-  (document.getElementById('stat-mid')||{}).textContent = allRecords.filter(r => r.pdOb >= 30 && r.pdOb <= 90).length;
-  (document.getElementById('stat-low')||{}).textContent = allRecords.filter(r => r.pdOb < 30).length;
+  (document.getElementById('stat-high')||{}).textContent = allRecords.filter(r => r.pdOb > 5).length;
+  (document.getElementById('stat-mid')||{}).textContent = allRecords.filter(r => r.pdOb >= 3 && r.pdOb <= 5).length;
+  (document.getElementById('stat-low')||{}).textContent = allRecords.filter(r => r.pdOb < 3).length;
 }
 
 function clearDates(){
   document.getElementById('fl-from').value = '';
   document.getElementById('fl-to').value = '';
   applyFilters();
+}
+
+let _activeCardFilter = 'all';
+function filterByCard(type){
+  _activeCardFilter = type;
+  document.querySelectorAll('.stats-row .stat-card').forEach(c => c.classList.remove('card-active'));
+  const idx = { all: 0, normal: 1, warning: 2, critical: 3 }[type];
+  if(idx !== undefined){
+    const cards = document.querySelectorAll('.stats-row .stat-card');
+    if(cards[idx]) cards[idx].classList.add('card-active');
+  }
+  applyFilters();
+  const card = document.querySelector('.table-card');
+  if(card) window.scrollTo({ top: card.offsetTop - 10, behavior: 'smooth' });
 }
 
 function applyFilters(){
@@ -486,15 +510,18 @@ function applyFilters(){
   const pdays = document.getElementById('fl-pdays').value;
 
   filtered = allRecords.filter(r => {
+    if (_activeCardFilter === 'normal' && !(r.pdOb < 3)) return false;
+    if (_activeCardFilter === 'warning' && !(r.pdOb >= 3 && r.pdOb <= 5)) return false;
+    if (_activeCardFilter === 'critical' && !(r.pdOb > 5)) return false;
     const matchesText = !q || Object.values(r).some(v => String(v || '').toLowerCase().includes(q));
     const matchesFrom = !from || (r.entryDate && r.entryDate >= from);
     const matchesTo = !to || (r.entryDate && r.entryDate <= to);
     const matchesRegion = !region || r.branch === region || r.reg === region;
     const matchesUnit = !unitsts || r.unitSts === unitsts;
     let matchesPdays = true;
-    if (pdays === 'high') matchesPdays = r.pdOb > 90;
-    if (pdays === 'mid') matchesPdays = r.pdOb >= 30 && r.pdOb <= 90;
-    if (pdays === 'low') matchesPdays = r.pdOb < 30;
+    if (pdays === 'high') matchesPdays = r.pdOb > 5;
+    if (pdays === 'mid') matchesPdays = r.pdOb >= 3 && r.pdOb <= 5;
+    if (pdays === 'low') matchesPdays = r.pdOb < 3;
     return matchesText && matchesFrom && matchesTo && matchesRegion && matchesUnit && matchesPdays;
   });
 
@@ -532,6 +559,13 @@ function obStatusClass(value){
   return 'sp-pending';
 }
 
+function renderRepairStatePill(sent, completed){
+  const cls = completed ? 'repair-complete' : sent ? 'repair-sent' : 'repair-pending';
+  const lbl = completed ? 'RC' : sent ? 'RS' : 'RP';
+  const title = completed ? 'Repair completed' : sent ? 'Sent to RT OB' : 'Repair pending';
+  return '<span class="btn-xs repair-state ' + cls + '" title="' + title + '">' + lbl + '</span>';
+}
+
 function renderTable(){
   const perPage = parseInt(document.getElementById('per-page').value,10) || 10;
   const total = filtered.length;
@@ -542,31 +576,35 @@ function renderTable(){
 
   const tbody = document.getElementById('ob-tbody');
   if(!slice.length){
-    tbody.innerHTML = '<tr><td colspan="15"><div class="empty-st"><div class="ei">&#128196;</div><div class="et">' + (allRecords.length ? 'No records match the current filters' : 'No OB Pending Records') + '</div><div class="es">' + (allRecords.length ? 'Try clearing the filters.' : 'Entries from every employee division will appear here.') + '</div></div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="20"><div class="empty-st"><div class="ei">&#128196;</div><div class="et">' + (allRecords.length ? 'No records match the current filters' : 'No OB Pending Records') + '</div><div class="es">' + (allRecords.length ? 'Try clearing the filters.' : 'Entries from every employee division will appear here.') + '</div></div></td></tr>';
   } else {
-    tbody.innerHTML = slice.map(r => {
-      const pdClass = r.pdOb > 90 ? 'pday-high' : r.pdOb >= 30 ? 'pday-mid' : 'pday-ok';
+    tbody.innerHTML = slice.map((r, i) => {
       return '<tr>' +
-        '<td>' + fmtDate(r.entryDate) + '</td>' +
-        '<td><span class="chip">' + esc(r.scReNo || '-') + '</span></td>' +
-        '<td>' + esc(r.scEng || '-') + '</td>' +
-        '<td class="mono" style="color:var(--accent);">' + esc(r.frnNo || '-') + '</td>' +
-        '<td><span class="region-tag">' + esc(r.branch || r.reg || '-') + '</span></td>' +
-        '<td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">' + esc(r.eng || '-') + '</td>' +
-        '<td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">' + esc(r.custName || '-') + '</td>' +
-        '<td style="font-weight:600;color:var(--accent2);">' + esc(r.model || '-') + '</td>' +
-        '<td><span class="s-pill ' + unitStatusClass(r.unitSts) + '">' + esc(r.unitSts || '-') + '</span></td>' +
-        '<td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">' + esc(r.defMod || '-') + '</td>' +
-        '<td class="mono" style="color:var(--muted);">' + esc(r.defGir || '-') + '</td>' +
-        '<td style="font-size:11px;">' + esc(r.typeWork || '-') + '</td>' +
-        '<td style="font-weight:600;">' + esc(r.pdOb) + ' days</td>' +
-        '<td><span class="s-pill ' + obStatusClass(r.obStatus) + '">' + esc(r.obStatus || 'pending') + '</span></td>' +
+        '<td class="mono" style="color:var(--muted);">' + ((currentPage - 1) * perPage + i + 1) + '</td>' +
         '<td>' +
           '<div style="display:flex;gap:4px;">' +
-            '<button class="btn-xs upd" type="button" onclick="openDetails(\'' + esc(r.id) + '\')" title="View">&#128065; View</button>' +
+            '<button class="btn-xs upd" type="button" onclick="openDetails(\'' + esc(r.id) + '\')" title="Edit / View">&#9999;&#65039;</button>' +
             '<button class="btn-xs del" type="button" onclick="deleteRecord(\'' + esc(r.id) + '\', this)" title="Delete">&#128465; Del</button>' +
           '</div>' +
         '</td>' +
+        '<td style="font-size:11px;color:var(--soft);">' + fmtDate(r.entryDate) + '</td>' +
+        '<td style="font-weight:600;color:var(--accent2);">' + esc(r.scReNo || '-') + '</td>' +
+        '<td>' + esc(r.scEng || '-') + '</td>' +
+        '<td class="mono" style="color:var(--accent);">' + esc(r.frnNo || '-') + '</td>' +
+        '<td><span class="gir-badge">' + esc(r.defGir || '-') + '</span></td>' +
+        '<td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">' + esc(r.defMod || '-') + '</td>' +
+        '<td class="mono">' + esc(r.unitSl || '-') + '</td>' +
+        '<td>' + esc(r.partNo || '-') + '</td>' +
+        '<td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">' + esc(r.custName || '-') + '</td>' +
+        '<td style="font-weight:600;color:var(--accent2);">' + esc(r.model || '-') + '</td>' +
+        '<td><span class="s-pill ' + unitStatusClass(r.unitSts) + '">' + esc(r.unitSts || '-') + '</span></td>' +
+        '<td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">' + esc(r.eng || '-') + '</td>' +
+        '<td><span class="branch-tag">' + esc(r.branch || r.reg || '-') + '</span></td>' +
+        '<td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--soft);" title="' + esc(r.bscon || '-') + '">' + esc(r.bscon || '-') + '</td>' +
+        '<td style="font-weight:600;color:var(--accent2);">' + esc(r.pdOb) + ' days</td>' +
+        '<td>' + renderRepairStatePill(!!r.rtobSent, !!r.rtobCompleted) + '</td>' +
+        '<td>' + (r.srEscalationQueuedAt ? '<span class="btn-xs dr-queued" style="cursor:default;">DR</span>' : '-') + '</td>' +
+        '<td>' + (r.toEscalationQueuedAt ? '<span class="btn-xs to-queued" style="cursor:default;">TO</span>' : '-') + '</td>' +
       '</tr>';
     }).join('');
   }

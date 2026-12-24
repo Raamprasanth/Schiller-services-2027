@@ -444,7 +444,7 @@ table.crl-table tbody tr:last-child td{border-bottom:none;}
     <!-- TABLE -->
     <div class="table-card">
       <div class="table-top">
-        <div class="table-title">Closed Repair Activity <span class="count-pill" id="count-pill">- entries</span></div>
+        <div class="table-title">Closed Re-Repair Activity <span class="count-pill" id="count-pill">- entries</span></div>
         <div class="toolbar-r">
           <div class="show-row">Show
             <select class="fb-sel" id="per-page" style="padding:5px 8px;min-width:60px;" onchange="renderTable()">
@@ -461,7 +461,7 @@ table.crl-table tbody tr:last-child td{border-bottom:none;}
         <table class="crl-table">
           <thead><tr>
             <th onclick="sortBy('revertedDate')">Reverted Date &#8597;</th>
-            <th onclick="sortBy('reRepDate')">Re-rep Date &#8597;</th>
+            <th onclick="sortBy('reRepDate')">Re-Repair Date &#8597;</th>
             <th onclick="sortBy('entryDate')">Entry Date &#8597;</th>
             <th onclick="sortBy('closedDate')">Closed Date &#8597;</th>
             <th>View</th>
@@ -471,7 +471,7 @@ table.crl-table tbody tr:last-child td{border-bottom:none;}
             <th onclick="sortBy('defGirNo')">DEF GIR No &#8597;</th>
             <th onclick="sortBy('model')">Model &#8597;</th>
             <th onclick="sortBy('defBrdModName')">Def Brd/Mod Name &#8597;</th>
-            <th onclick="sortBy('noOfDays')">No of Days &#8597;</th>
+            <th onclick="sortBy('noOfDays')">No. of Days &#8597;</th>
             <th onclick="sortBy('submittedBy')">Submitted By &#8597;</th><th>Action</th>
           </tr></thead>
           <tbody id="crl-tbody">
@@ -708,7 +708,7 @@ function printRecord() { window.print(); }
 // -- EXPORT -------------------------------------------------------------------
 function exportCSV() {
   const headers = [
-    'Reverted Date', 'Re-rep Date', 'Entry Date', 'Closed Date', 'Division', 'Category', 'SC Ref No', 'DEF GIR No', 'Category/OB Type', 'Model', 'Def Brd/Mod Name', 'DOI (Date of Installation)',
+    'Reverted Date', 'Re-Repair Date', 'Entry Date', 'Closed Date', 'Division', 'Category', 'SC Ref No', 'DEF GIR No', 'Category/OB Type', 'Model', 'Def Brd/Mod Name', 'DOI (Date of Installation)',
     'Technical Remarks', 'Repair Team Remarks', 'Components Used to Repaired', 'Cost in INR', 'Time Taken to Repair', 'Repair Status',
     'Repaired By', 'Repaired Date', 'Closed By', 'No of Days', 'Status'
   ];

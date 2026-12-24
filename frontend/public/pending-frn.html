@@ -72,13 +72,14 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .content{flex:1;padding:20px 24px;overflow-y:auto;}
 
 .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}
-.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);transition:all 0.2s;position:relative;overflow:hidden;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);transition:all 0.2s;position:relative;overflow:hidden;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;cursor:pointer;}
 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:11px 11px 0 0;}
 .sc-blue::before{background:linear-gradient(90deg,#0068b5,#0ea5e9);}
 .sc-amber::before{background:linear-gradient(90deg,#b45309,#d97706);}
 .sc-red::before{background:linear-gradient(90deg,#b91c1c,#dc2626);}
 .sc-green::before{background:linear-gradient(90deg,#047857,#059669);}
 .stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);}
+.stat-card.card-active{outline:2.5px solid var(--accent);outline-offset:2px;transform:translateY(-2px);box-shadow:var(--shadow-md);}
 .stat-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;margin-bottom:0;grid-column:1;grid-row:1;}
 .si-blue{background:rgba(0,104,181,0.1);}.si-amber{background:rgba(180,83,9,0.1);}.si-red{background:rgba(185,28,28,0.1);}.si-green{background:rgba(4,120,87,0.1);}
 .stat-label{font-size:8.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:2px;grid-column:2;grid-row:1;align-self:center;}
@@ -152,7 +153,12 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
 .btn-xs.esc{color:var(--amber);border-color:rgba(180,83,9,0.3);background:var(--amber-bg);}.btn-xs.esc:hover{background:rgba(180,83,9,0.12);}
 .btn-xs.repair{color:var(--green);border-color:rgba(4,120,87,0.3);background:var(--green-bg);}.btn-xs.repair:hover{background:rgba(4,120,87,0.12);}
 .btn-xs.view{color:var(--accent);border-color:rgba(0,104,181,0.3);background:var(--accent3);}.btn-xs.view:hover{background:rgba(0,104,181,0.1);}
-.btn-xs.danger{color:var(--red);border-color:rgba(185,28,28,0.3);background:var(--red-bg);}.btn-xs.danger:hover{background:rgba(185,28,28,0.14);}
+.btn-xs.danger,.btn-xs.del{color:var(--red);border-color:rgba(185,28,28,0.3);background:var(--red-bg);}.btn-xs.danger:hover,.btn-xs.del:hover{background:rgba(185,28,28,0.14);border-color:var(--red);}
+.btn-xs.repair-state{min-width:34px;padding:4px 8px;font-weight:800;}
+.repair-pending{color:var(--amber)!important;border-color:rgba(180,83,9,0.35)!important;background:var(--amber-bg)!important;}
+.repair-sent{color:var(--accent)!important;border-color:rgba(0,104,181,0.3)!important;background:var(--accent3)!important;}
+.repair-complete{color:var(--green)!important;border-color:rgba(4,120,87,0.3)!important;background:var(--green-bg)!important;}
+.btn-xs.dr-queued,.btn-xs.to-queued{color:var(--red);border-color:rgba(185,28,28,0.3);background:var(--red-bg);}
 
 .loading-row td{text-align:center;padding:50px 20px;color:var(--muted);font-size:13px;}
 .spin{display:inline-block;width:15px;height:15px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.7s linear infinite;vertical-align:middle;margin-right:8px;}
@@ -287,6 +293,7 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <span style="font-size:11.5px;color:var(--muted);" id="topbar-date"></span>
+      <button class="btn btn-success btn-sm" onclick="handleEscalateAll()">&#9888; Escalate Critical</button>
       <button class="btn btn-outline btn-sm" onclick="loadData()">&#8635; Refresh</button>
       <button class="btn btn-primary btn-sm" onclick="exportCSV()">&#128228; Export</button>
     </div>
@@ -294,33 +301,10 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
 
   <div class="content">
     <div class="stats-row">
-      <div class="stat-card sc-blue"><div class="stat-icon si-blue">&#128202;</div><div class="stat-label">Total Pending</div><div class="stat-value" id="s-total">-</div><div class="stat-sub">FRN records active</div></div>
-      <div class="stat-card sc-red"><div class="stat-icon si-red">&#128308;</div><div class="stat-label">Critical (>150 days)</div><div class="stat-value" id="s-critical">-</div><div class="stat-sub">Needs immediate action</div></div>
-      <div class="stat-card sc-amber"><div class="stat-icon si-amber">&#9888;</div><div class="stat-label">Warning (80-150)</div><div class="stat-value" id="s-warn">-</div><div class="stat-sub">Monitor closely</div></div>
-      <div class="stat-card sc-green"><div class="stat-icon si-green">&#9989;</div><div class="stat-label">Avg Pending Days</div><div class="stat-value" id="s-avg">-</div><div class="stat-sub">Days average</div></div>
-    </div>
-
-    <div class="filter-strip">
-      <label>Division</label>
-      <select class="f-select" id="fl-div" onchange="applyFilters()" style="min-width:140px;"><option value="">All Divisions</option></select>
-      <label>Region</label>
-      <select class="f-select" id="fl-reg" onchange="applyFilters()"><option value="">All Regions</option></select>
-      <label>Model</label>
-      <select class="f-select" id="fl-mod" onchange="applyFilters()"><option value="">All Models</option></select>
-      <label>Status</label>
-      <select class="f-select" id="fl-status" onchange="applyFilters()">
-        <option value="">All Statuses</option>
-        <option value="pending">Pending</option>
-        <option value="approved">Approved</option>
-        <option value="escalated">Escalated</option>
-      </select>
-      <div class="f-divider"></div>
-      <label>From</label><input type="date" class="f-input" id="fl-from" onchange="applyFilters()"/>
-      <label>To</label><input type="date" class="f-input" id="fl-to" onchange="applyFilters()"/>
-      <button class="btn btn-outline btn-sm" onclick="clearFilters()">Clear</button>
-      <div class="ml-auto" style="margin-left:auto;">
-        <button class="btn btn-success btn-sm" onclick="handleEscalateAll()">&#9888; Escalate Critical</button>
-      </div>
+      <div class="stat-card sc-blue card-active" onclick="filterByCard('all')"><div class="stat-icon si-blue">&#128202;</div><div class="stat-label">Total Pending</div><div class="stat-value" id="s-total">-</div><div class="stat-sub">FRN records active</div></div>
+      <div class="stat-card sc-green" onclick="filterByCard('normal')"><div class="stat-icon si-green">&#9989;</div><div class="stat-label">Normal (&lt;3 days)</div><div class="stat-value" id="s-normal">-</div><div class="stat-sub">Fresh pending entries</div></div>
+      <div class="stat-card sc-amber" onclick="filterByCard('warning')"><div class="stat-icon si-amber">&#9888;</div><div class="stat-label">Warning (3-7 days)</div><div class="stat-value" id="s-warn">-</div><div class="stat-sub">Needs follow-up</div></div>
+      <div class="stat-card sc-red" onclick="filterByCard('critical')"><div class="stat-icon si-red">&#128308;</div><div class="stat-label">Critical (&gt;7 days)</div><div class="stat-value" id="s-critical">-</div><div class="stat-sub">Needs immediate action</div></div>
     </div>
 
     <div class="table-card">
@@ -344,25 +328,29 @@ table.frn-table tbody tr:last-child td{border-bottom:none;}
         <table class="frn-table">
           <thead><tr>
             <th class="chk-col"><div class="chk-all-wrap"><input type="checkbox" class="row-chk" id="chk-all" onchange="toggleSelectAll(this.checked)"/></div></th>
-            <th style="width:46px;">Id</th>
-            <th onclick="sortBy('entryDate')">Entry Date <span class="si">&#8645;</span></th>
-            <th>Update</th>
-            <th onclick="sortBy('scRno')">Sc RNo <span class="si">&#8645;</span></th>
-            <th>Sc Eng</th>
-            <th>Frn No</th>
-            <th onclick="sortBy('divisionName')">Division <span class="si">&#8645;</span></th>
-            <th onclick="sortBy('region')">Region <span class="si">&#8645;</span></th>
-            <th>Engineer</th>
-            <th>Cust Name</th>
-            <th onclick="sortBy('model')">Model <span class="si">&#8645;</span></th>
-            <th>Unit St</th>
-            <th onclick="sortBy('pdays')" class="sorted">Pend Days <span class="si">&#8645;</span></th>
-            <th>Status</th>
+            <th style="width:46px;">ID <span class="si">&#8693;</span></th>
+            <th>Action</th>
+            <th onclick="sortBy('entryDate')">Entry Date <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('scRno')" class="sorted">SC RNO <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('scEng')">SC Engineer <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('frnNo')">FRN Number <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('defGir')">Def Gir No <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('defMod')">Def Mod/BRD <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('unitSl')">Unit SL NO <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('partNo')">Part Number <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('customer')">Customer Name <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('model')">Model <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('unitStatus')">Unit Status <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('bscon')">BSCON <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('pdays')" class="sorted">Pend Days <span class="si">&#8693;</span></th>
             <th>Repair</th>
-            <th>Actions</th>
+            <th>Spares Req</th>
+            <th>To ES</th>
           </tr></thead>
           <tbody id="frn-tbody">
-            <tr class="loading-row"><td colspan="17"><span class="spin"></span>Loading records...</td></tr>
+            <tr class="loading-row"><td colspan="21"><span class="spin"></span>Loading records...</td></tr>
           </tbody>
         </table>
       </div>
@@ -432,28 +420,12 @@ function toggleAR(){ var btn=document.getElementById('ar-toggle'); var panel=doc
     (document.getElementById('admin-avatar')||{}).textContent = u.name.charAt(0).toUpperCase();
   }
   (document.getElementById('topbar-date')||{}).textContent = new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
-  loadDivisions();
   loadData();
 })();
 
-async function loadDivisions() {
-  try {
-    const res = await fetch(API + '/api/divisions', { headers: authHeaders() });
-    if (!res.ok) return;
-    const divisions = await res.json();
-    const sel = document.getElementById('fl-div');
-    if (!sel) return;
-    sel.innerHTML = '<option value="">All Divisions</option>';
-    divisions.forEach(d => {
-      const o = document.createElement('option');
-      o.value = d._id || d.name; o.textContent = d.name; sel.appendChild(o);
-    });
-  } catch(e) {}
-}
-
 async function loadData(){
   const tbody = document.getElementById('frn-tbody');
-  tbody.innerHTML = '<tr class="loading-row"><td colspan="17"><span class="spin"></span>Loading records...</td></tr>';
+  tbody.innerHTML = '<tr class="loading-row"><td colspan="21"><span class="spin"></span>Loading records...</td></tr>';
   try{
     const res = await fetch(API + '/api/emp/frn', { headers: authHeaders() });
     handleUnauth(res);
@@ -461,8 +433,12 @@ async function loadData(){
     const data = await res.json();
     FRN_DATA = data.map(d => ({
       ...d,
+      frnDate: d.frnDate || d.frn_date || d.frnDt || d.entryDate || d.rcvdDate || '',
+      partNo: d.partNo || (d.serviceId && d.serviceId.partNo) || '',
+      bscon: d.bscon || d.bcon || d.BSCON || d.BCON || (d.serviceId && d.serviceId.bscon) || '',
+      branch: d.branch || d.region || (d.serviceId && d.serviceId.branch) || '',
       id: d._id || d.id,
-      pdays: d.pdays ?? Math.floor((Date.now() - new Date(d.createdAt).getTime()) / 86400000)
+      pdays: d.pdays ?? Math.max(0, Math.floor((Date.now() - new Date(d.entryDate || d.createdAt).getTime()) / 86400000) || 0)
     }));
     populateFilters();
     applyFilters();
@@ -471,7 +447,7 @@ async function loadData(){
     showToast('Loaded ' + FRN_DATA.length + ' records', 'info');
   }catch(e){
     if(e.message==='Unauthorized') return;
-    tbody.innerHTML = `<tr><td colspan="17" style="text-align:center;padding:40px;color:var(--red);">Load failed: ${e.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="21" style="text-align:center;padding:40px;color:var(--red);">Load failed: ${e.message}</td></tr>`;
   }
 }
 
@@ -480,45 +456,38 @@ function updateSidebarBadge(){
   if(b) b.textContent = FRN_DATA.filter(f=>f.status==='pending').length || FRN_DATA.length;
 }
 
-function populateFilters(){
-  const regs = [...new Set(FRN_DATA.map(d=>d.region).filter(Boolean))].sort();
-  const mods = [...new Set(FRN_DATA.map(d=>d.model).filter(Boolean))].sort();
-  
-  const rSel = document.getElementById('fl-reg');
-  rSel.innerHTML = '<option value="">All Regions</option>';
-  regs.forEach(r=>{ const o=document.createElement('option'); o.value=o.textContent=r; rSel.appendChild(o); });
+function populateFilters(){}
 
-  const mSel = document.getElementById('fl-mod');
-  mSel.innerHTML = '<option value="">All Models</option>';
-  mods.forEach(m=>{ const o=document.createElement('option'); o.value=o.textContent=m; mSel.appendChild(o); });
+let _activeCardFilter = 'all';
+function filterByCard(type){
+  _activeCardFilter = type;
+  document.querySelectorAll('.stats-row .stat-card').forEach(c => c.classList.remove('card-active'));
+  const idx = { all: 0, normal: 1, warning: 2, critical: 3 }[type];
+  if(idx !== undefined){
+    const cards = document.querySelectorAll('.stats-row .stat-card');
+    if(cards[idx]) cards[idx].classList.add('card-active');
+  }
+  applyFilters();
+  const card = document.querySelector('.table-card');
+  if(card) window.scrollTo({ top: card.offsetTop - 10, behavior: 'smooth' });
 }
 
 function updateStats(){
-  const total = FRN_DATA.length;
-  (document.getElementById('s-total')||{}).textContent = total;
-  (document.getElementById('s-critical')||{}).textContent = FRN_DATA.filter(d=>d.pdays>150).length;
-  (document.getElementById('s-warn')||{}).textContent = FRN_DATA.filter(d=>d.pdays>=80 && d.pdays<=150).length;
-  (document.getElementById('s-avg')||{}).textContent = total ? Math.round(FRN_DATA.reduce((s,d)=>s+d.pdays,0)/total) : 0;
+  (document.getElementById('s-total')||{}).textContent = FRN_DATA.length;
+  (document.getElementById('s-normal')||{}).textContent = FRN_DATA.filter(d=>d.pdays<3).length;
+  (document.getElementById('s-warn')||{}).textContent = FRN_DATA.filter(d=>d.pdays>=3 && d.pdays<=7).length;
+  (document.getElementById('s-critical')||{}).textContent = FRN_DATA.filter(d=>d.pdays>7).length;
 }
 
 function applyFilters(){
   const q = document.getElementById('tbl-search').value.trim().toLowerCase();
-  const div = document.getElementById('fl-div').value;
-  const reg = document.getElementById('fl-reg').value;
-  const mod = document.getElementById('fl-mod').value;
-  const sts = document.getElementById('fl-status').value;
-  const from = document.getElementById('fl-from').value;
-  const to = document.getElementById('fl-to').value;
-
   filtered = FRN_DATA.filter(d => {
-    const mQ = !q || Object.values(d).some(v => String(v).toLowerCase().includes(q));
-    const mD = !div || String(d.division) === div || d.divisionName === div;
-    const mR = !reg || d.region === reg;
-    const mM = !mod || d.model === mod;
-    const mS = !sts || d.status === sts;
-    const mF = !from || (d.entryDate || '') >= from;
-    const mT = !to || (d.entryDate || '') <= to;
-    return mQ && mD && mR && mM && mS && mF && mT;
+    if(_activeCardFilter === 'normal' && !(d.pdays < 3)) return false;
+    if(_activeCardFilter === 'warning' && !(d.pdays >= 3 && d.pdays <= 7)) return false;
+    if(_activeCardFilter === 'critical' && !(d.pdays > 7)) return false;
+    if(!q) return true;
+    const hay = [d.scRno, d.customer, d.eng, d.scEng, d.frnNo, d.model, d.defGir, d.unitSl, d.partNo, d.defMod, d.branch, d.region, d.bscon].join(' ').toLowerCase();
+    return hay.includes(q);
   });
   sortArr();
   currentPage = 1;
@@ -526,10 +495,9 @@ function applyFilters(){
 }
 
 function clearFilters(){
-  ['fl-div','fl-reg','fl-mod','fl-status','fl-from','fl-to','tbl-search'].forEach(id=>{
-    const el = document.getElementById(id); if(el) el.value='';
-  });
-  applyFilters();
+  const el = document.getElementById('tbl-search');
+  if(el) el.value = '';
+  filterByCard('all');
 }
 
 function sortBy(k){ if(sortKey===k) sortDir*=-1; else {sortKey=k; sortDir=-1;} sortArr(); currentPage = 1; renderTable(); }
@@ -541,6 +509,13 @@ function sortArr(){
   });
 }
 
+function renderRepairBadge(rid, isSent, isCompleted){
+  const cls = isCompleted ? 'repair-complete' : isSent ? 'repair-sent' : 'repair-pending';
+  const lbl = isCompleted ? 'RC' : isSent ? 'RS' : 'RP';
+  const title = isCompleted ? 'Repair completed' : isSent ? 'Sent to RT FRN' : 'Go to Under Repair';
+  return `<button class="btn-xs repair-state ${cls}" onclick="goToRepair('${rid}')" title="${title}">${lbl}</button>`;
+}
+
 function renderTable(){
   const perPage = parseInt(document.getElementById('per-page').value)||10;
   const total = filtered.length;
@@ -548,39 +523,43 @@ function renderTable(){
   if(currentPage > pages) currentPage = pages;
   const slice = filtered.slice((currentPage-1)*perPage, currentPage*perPage);
   
-  (document.getElementById('count-chip')||{}).textContent = total + ' entries';
+  (document.getElementById('count-chip')||{}).textContent = total + ' entr' + (total === 1 ? 'y' : 'ies');
   const tbody = document.getElementById('frn-tbody');
   
   if(!total){
-    tbody.innerHTML = `<tr><td colspan="17"><div class="empty-st"><div class="ei">&#128196;</div><div class="et">No records found</div><div class="es">Try adjusting your filters</div></div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="21"><div class="empty-st"><div class="ei">&#128196;</div><div class="et">No records found</div><div class="es">Try adjusting your filters</div></div></td></tr>`;
   } else {
     tbody.innerHTML = slice.map((d,i)=>{
       const rid = d._id || d.id;
-      const pc = d.pdays > 150 ? 'pdays-crit' : d.pdays >= 80 ? 'pdays-warn' : 'pdays-ok';
-      const actioned = d.status !== 'pending';
+      const pc = d.pdays > 7 ? 'pdays-crit' : d.pdays >= 3 ? 'pdays-warn' : 'pdays-ok';
+      const branchVal = d.branch || d.region || '-';
       return `<tr onclick="openDetailModal('${rid}')" style="cursor:pointer;">
         <td onclick="event.stopPropagation()"><input type="checkbox" class="row-chk" onchange="toggleRow('${rid}',this.checked)"/></td>
         <td class="mono" style="color:var(--muted);">${(currentPage-1)*perPage+i+1}</td>
-        <td style="font-size:11px;color:var(--soft);">${fmtDate(d.entryDate)}</td>
-        <td onclick="event.stopPropagation()"><button class="btn-xs update" onclick="goToUpdate('${rid}')" title="Update">&#9999;&#65039;</button></td>
-        <td><span class="chip">${esc(d.scRno||'-')}</span></td>
-        <td>${esc(d.scEng||'-')}</td>
-        <td class="mono">${esc(String(d.frnNo||'-'))}</td>
-        <td><span class="branch-tag" style="background:var(--purple-bg);color:var(--purple);">${esc(d.divisionName||'-')}</span></td>
-        <td><span class="branch-tag">${esc(d.region||'-')}</span></td>
-        <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;">${esc(d.eng||'-')}</td>
-        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">${esc(d.customer||'-')}</td>
-        <td style="font-weight:600;">${esc(d.model||'-')}</td>
-        <td>${unitPill(d.unitStatus)}</td>
-        <td style="font-weight:600;">${d.pdays}</td>
-        <td>${statusPill(d.status)}</td>
-        <td onclick="event.stopPropagation()"><button class="btn-xs repair" onclick="goToRepair('${rid}')">&#128295; Repair</button></td>
-        <td>
+        <td onclick="event.stopPropagation()">
           <div style="display:flex;gap:4px;">
-            <button class="btn-xs upd" onclick="event.stopPropagation();openDetailModal('${rid}')" title="View">&#128065; View</button>
-            <button class="btn-xs del" onclick="event.stopPropagation();deleteRecord('${rid}', this)" title="Delete">&#128465; Del</button>
+            <button class="btn-xs update" onclick="goToUpdate('${rid}')" title="Edit">&#9999;&#65039;</button>
+            <button class="btn-xs del" onclick="deleteRecord('${rid}', this)" title="Delete">&#128465; Del</button>
           </div>
         </td>
+        <td style="font-size:11px;color:var(--soft);">${fmtDate(d.entryDate)}</td>
+        <td style="font-weight:600;color:var(--accent2);">${esc(d.scRno||'-')}</td>
+        <td>${esc(d.scEng||'-')}</td>
+        <td class="mono">${esc(String(d.frnNo||'-'))}</td>
+        <td><span class="gir-badge">${esc(d.defGir||'-')}</span></td>
+        <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:11px;">${esc(d.defMod||'-')}</td>
+        <td class="mono">${esc(d.unitSl||'-')}</td>
+        <td>${esc(d.partNo||'-')}</td>
+        <td style="max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:500;">${esc(d.customer||'-')}</td>
+        <td style="font-weight:600;color:var(--accent2);">${esc(d.model||'-')}</td>
+        <td>${unitPill(d.unitStatus)}</td>
+        <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;">${esc(d.eng||'-')}</td>
+        <td><span class="branch-tag">${esc(branchVal)}</span></td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--soft);" title="${esc(d.bscon||'-')}">${esc(d.bscon||'-')}</td>
+        <td class="${pc}" style="font-weight:600;">${d.pdays}</td>
+        <td onclick="event.stopPropagation()">${renderRepairBadge(rid, !!d.rtfrnSent, !!d.rtfrnCompleted)}</td>
+        <td onclick="event.stopPropagation()">${d.srEscalationQueuedAt ? '<span class="btn-xs dr-queued" style="cursor:default;">DR</span>' : '-'}</td>
+        <td onclick="event.stopPropagation()">${d.toEscalationQueuedAt ? '<span class="btn-xs to-queued" style="cursor:default;">TO</span>' : '-'}</td>
       </tr>`;
     }).join('');
   }
@@ -676,7 +655,7 @@ async function doEscalate(id,scRno){
 }
 
 function handleEscalateAll(){
-  const crit = filtered.filter(r => r.pdays > 150 && r.status === 'pending');
+  const crit = filtered.filter(r => r.pdays > 7 && r.status === 'pending');
   if(!crit.length){ showToast('No critical FRNs found','info'); return; }
   openConfirm({icon:'\u26A0',title:'Escalate All?',msg:`Escalate all ${crit.length} critical FRNs?`,btnLabel:'Escalate All',btnClass:'btn-amber',onConfirm:async()=>{
     for(const r of crit){ await fetch(API+'/api/emp/frn/'+(r._id||r.id)+'/escalate',{method:'PUT',headers:authHeaders()}); }
@@ -713,7 +692,9 @@ async function deleteRecord(id, btn){
     // Remove from local arrays
     FRN_DATA = FRN_DATA.filter(x => String(x._id || x.id) !== String(id));
     // Refresh UI
+    updateStats();
     applyFilters();
+    updateSidebarBadge();
     showToast('Record deleted successfully.', 'ok');
   } catch(e) { 
     console.error('[deleteRecord]', e);

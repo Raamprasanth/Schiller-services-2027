@@ -204,6 +204,7 @@ table.ob-table tbody tr:last-child td{border-bottom:none;}
 
     </style>
   <link rel="stylesheet" href="global-typography.css">
+  <link rel="stylesheet" href="admin-sidebar.css">
   <link rel="stylesheet" href="employee-theme.css">
   <script src="employee-theme.js"></script>
   <link rel="stylesheet" href="dashboard-topbar-actions.css">
@@ -376,7 +377,7 @@ table.ob-table tbody tr:last-child td{border-bottom:none;}
         <a href="admin-dashboard.html">Dashboard</a><span class="sep">&#8250;</span>
         <span>Operations</span><span class="sep">&#8250;</span><span>Admin RT OB</span>
       </div>
-      <div class="topbar-title">Admin � Repair Activity List (OB)</div>
+      <div class="topbar-title">Admin - Repair Activity List (OB)</div>
     </div>
     <div style="display:flex;align-items:center;gap:9px;">
       <span style="font-size:11.5px;color:var(--muted);" id="topbar-date"></span>
@@ -478,7 +479,7 @@ table.ob-table tbody tr:last-child td{border-bottom:none;}
             <th onclick="sortBy('obType')">OB Type <span class="si">&#8597;</span></th>
             <th onclick="sortBy('model')">Model <span class="si">&#8597;</span></th>
             <th onclick="sortBy('defBrdModName')">Def Brd/Mod Name <span class="si">&#8597;</span></th>
-            <th onclick="sortBy('noOfDays')">No of Days <span class="si">&#8597;</span></th>
+            <th onclick="sortBy('noOfDays')">No. of Days <span class="si">&#8597;</span></th>
             <th onclick="sortBy('status')">Status <span class="si">&#8597;</span></th>
             <th onclick="sortBy('raEng')">RA Engineer <span class="si">&#8597;</span></th>
             <th onclick="sortBy('prfObNo')">TO/SO No <span class="si">&#8597;</span></th>
@@ -516,14 +517,14 @@ async function syncRepairSessionUser(){
     if(!user||!user.name) return;
     (document.getElementById('emp-name')||{}).textContent =user.name;
     (document.getElementById('emp-avatar')||{}).textContent =String(user.name||'R').charAt(0).toUpperCase();
-    (document.getElementById('emp-role')||{}).textContent =user.role||'Repair Team';
+    (document.getElementById('emp-role')||{}).textContent = 'Administrator';
   }catch(_){}
 }
 
 (function init() {
-  (document.getElementById('emp-name')||{}).textContent = EMP_NAME || 'Repair User';
-  (document.getElementById('emp-avatar')||{}).textContent = (EMP_NAME.charAt(0) || 'R').toUpperCase();
-  (document.getElementById('emp-role')||{}).textContent = RAW_ROLE || 'Repair Team';
+  (document.getElementById('emp-name')||{}).textContent = EMP_NAME || 'Admin';
+  (document.getElementById('emp-avatar')||{}).textContent = (EMP_NAME.charAt(0) || 'A').toUpperCase();
+  (document.getElementById('emp-role')||{}).textContent = 'Administrator';
   (document.getElementById('topbar-date')||{}).textContent =
     new Date().toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
   document.getElementById('a-entrydate').value = new Date().toISOString().split('T')[0];

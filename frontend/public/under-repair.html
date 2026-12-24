@@ -70,8 +70,9 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 
 /* -- STAT CARDS -- */
 .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}
-.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-items:start;cursor:pointer;}
 .stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);}
+.stat-card.card-active{outline:2.5px solid var(--accent);outline-offset:2px;transform:translateY(-2px);box-shadow:var(--shadow-md);}
 .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:11px 11px 0 0;}
 .sc-blue::before{background:linear-gradient(90deg,var(--accent),#0ea5e9);}
 .sc-amber::before{background:linear-gradient(90deg,var(--amber),#d97706);}
@@ -107,6 +108,12 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .btn-xs.update:hover{background:rgba(0,104,181,0.1);}
 .btn-xs.del{color:var(--red);border-color:rgba(185,28,28,0.3);background:var(--red-bg);}
 .btn-xs.del:hover{background:rgba(185,28,28,0.12);border-color:var(--red);color:var(--red);}
+.btn-xs.repair-state{min-width:34px;padding:4px 8px;font-weight:800;}
+.repair-pending{color:var(--amber)!important;border-color:rgba(180,83,9,0.35)!important;background:var(--amber-bg)!important;}
+.repair-sent{color:var(--accent)!important;border-color:rgba(0,104,181,0.3)!important;background:var(--accent3)!important;}
+.repair-complete{color:var(--green)!important;border-color:rgba(4,120,87,0.3)!important;background:var(--green-bg)!important;}
+.btn-xs.dr-queued,.btn-xs.to-queued{color:var(--red);border-color:rgba(185,28,28,0.3);background:var(--red-bg);}
+.gir-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap;background:rgba(109,40,217,0.1);color:var(--purple);border:1px solid rgba(109,40,217,0.2);font-family:monospace;}
 .btn:disabled{opacity:0.5;cursor:not-allowed;}
 
 /* -- TABLE CARD -- */
@@ -382,10 +389,10 @@ body.panel-open .main{display:none;}
 
   <div class="content">
     <div class="stats-row">
-      <div class="stat-card sc-blue"><div class="stat-ico ico-blue">&#128202;</div><div class="stat-lbl">Total Under Repair</div><div class="stat-val" id="st-total">-</div><div class="stat-sub">Active repair records</div></div>
-      <div class="stat-card sc-amber"><div class="stat-ico ico-amber">&#9888;</div><div class="stat-lbl">Overdue (&gt;30 Days)</div><div class="stat-val" id="st-overdue">-</div><div class="stat-sub">Require immediate action</div></div>
-      <div class="stat-card sc-green"><div class="stat-ico ico-green">&#9989;</div><div class="stat-lbl">Assigned to Me</div><div class="stat-val" id="st-mine">-</div><div class="stat-sub">My repair assignments</div></div>
-      <div class="stat-card sc-red"><div class="stat-ico ico-red">&#128308;</div><div class="stat-lbl">Avg Pending Days</div><div class="stat-val" id="st-avg">-</div><div class="stat-sub">Average days in repair</div></div>
+      <div class="stat-card sc-blue card-active" onclick="filterByCard('all')"><div class="stat-ico ico-blue">&#128202;</div><div class="stat-lbl">Total Under Repair</div><div class="stat-val" id="st-total">-</div><div class="stat-sub">Active repair records</div></div>
+      <div class="stat-card sc-green" onclick="filterByCard('normal')"><div class="stat-ico ico-green">&#9989;</div><div class="stat-lbl">Normal (&lt;7 days)</div><div class="stat-val" id="st-avg">-</div><div class="stat-sub">Fresh repair entries</div></div>
+      <div class="stat-card sc-amber" onclick="filterByCard('warning')"><div class="stat-ico ico-amber">&#9888;</div><div class="stat-lbl">Warning (7-15 days)</div><div class="stat-val" id="st-mine">-</div><div class="stat-sub">Needs follow-up</div></div>
+      <div class="stat-card sc-red" onclick="filterByCard('critical')"><div class="stat-ico ico-red">&#128308;</div><div class="stat-lbl">Critical (&gt;15 days)</div><div class="stat-val" id="st-overdue">-</div><div class="stat-sub">Needs immediate action</div></div>
     </div>
 
     <div class="filter-bar">
@@ -411,7 +418,11 @@ body.panel-open .main{display:none;}
       </div>
       <div class="fb-group">
         <div class="fb-label">SC Engineer</div>
-        <select class="fb-sel" id="fl-sceng" onchange="applyFilters()"><option value="">All Engineers</option></select>
+        <select class="fb-sel" id="fl-sceng" onchange="applyFilters()"><option value="">All SC Engineers</option></select>
+      </div>
+      <div class="fb-group">
+        <div class="fb-label">Field Engineer</div>
+        <select class="fb-sel" id="fl-eng" onchange="applyFilters()"><option value="">All Field Engineers</option></select>
       </div>
       <div class="fb-right"><button class="btn btn-outline btn-sm" onclick="clearAllFilters()">&#10005; Clear All</button></div>
     </div>
@@ -435,27 +446,29 @@ body.panel-open .main{display:none;}
       <div class="table-wrap">
         <table class="ur-table">
           <thead><tr>
-            <th onclick="sortBy('_idx')">Id</th>
-            <th onclick="sortBy('entryDate')">Entry Date &#8645;</th>
-
-            <th onclick="sortBy('scReNo')">Sc RNo &#8645;</th>
-            <th onclick="sortBy('scEng')">Sc Eng &#8645;</th>
-            <th onclick="sortBy('frnNo')">Frn No &#8645;</th>
-            <th onclick="sortBy('reg')">Region &#8645;</th>
-            <th onclick="sortBy('eng')">Engineer &#8645;</th>
-            <th onclick="sortBy('custName')">Cust Name &#8645;</th>
-            <th onclick="sortBy('model')">Model &#8645;</th>
-            <th onclick="sortBy('unitSts')">Unit St &#8645;</th>
-            <th onclick="sortBy('defMod')">Def Mod / Brd Name &#8645;</th>
-            <th onclick="sortBy('defGir')">Def Gir No &#8645;</th>
-            <th onclick="sortBy('finalRemarks')">Final Remarks &#8645;</th>
-            <th onclick="sortBy('urTypeWork')">Type of Work &#8645;</th>
-            <th onclick="sortBy('pdays')">Pend Days &#8645;</th>
-            <th>Repair</th>
+            <th onclick="sortBy('_idx')">ID <span class="si">&#8693;</span></th>
             <th>Action</th>
+            <th onclick="sortBy('entryDate')">Entry Date <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('scReNo')">SC RNO <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('scEng')">SC Engineer <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('frnNo')">FRN Number <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('defGir')">Def Gir No <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('defMod')">Def Mod/BRD <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('unitSl')">Unit SL NO <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('partNo')">Part Number <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('custName')">Customer Name <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('model')">Model <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('unitSts')">Unit Status <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('eng')">Engineer <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('branch')">Branch <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('bscon')">BSCON <span class="si">&#8693;</span></th>
+            <th onclick="sortBy('pdays')">Pend Days <span class="si">&#8693;</span></th>
+            <th>Repair</th>
+            <th>Spares Req</th>
+            <th>To ES</th>
           </tr></thead>
           <tbody id="ur-tbody">
-            <tr class="loading-row"><td colspan="17"><span class="spin"></span>Loading from database...</td></tr>
+            <tr class="loading-row"><td colspan="20"><span class="spin"></span>Loading from database...</td></tr>
           </tbody>
         </table>
       </div>
@@ -669,10 +682,22 @@ async function loadData() {
 }
 
 function populateFilters() {
-  const engs = [...new Set(UR_DATA.map(d=>d.scEng).filter(Boolean))].sort();
-  const sel  = document.getElementById('fl-sceng');
-  sel.innerHTML = '<option value="">All Engineers</option>';
-  engs.forEach(e=>{ const o=document.createElement('option');o.value=e;o.textContent=e;sel.appendChild(o); });
+  const scEngs = [...new Set(UR_DATA.map(d=>d.scEng).filter(Boolean))].sort();
+  const selSc  = document.getElementById('fl-sceng');
+  if (selSc) {
+    const curSc = selSc.value;
+    selSc.innerHTML = '<option value="">All SC Engineers</option>';
+    scEngs.forEach(e=>{ const o=document.createElement('option');o.value=e;o.textContent=e;selSc.appendChild(o); });
+    if (scEngs.includes(curSc)) selSc.value = curSc;
+  }
+  const fieldEngs = [...new Set(UR_DATA.map(d=>d.eng||d.engineer||d.engineerName||d.fieldEngineer).filter(Boolean))].sort();
+  const selField  = document.getElementById('fl-eng');
+  if (selField) {
+    const curField = selField.value;
+    selField.innerHTML = '<option value="">All Field Engineers</option>';
+    fieldEngs.forEach(e=>{ const o=document.createElement('option');o.value=e;o.textContent=e;selField.appendChild(o); });
+    if (fieldEngs.includes(curField)) selField.value = curField;
+  }
 }
 
 async function openRepairModal(id) {
@@ -724,26 +749,49 @@ function updateStats() {
 
 function clearDateFilter(){ document.getElementById('fl-from').value=''; document.getElementById('fl-to').value=''; applyFilters(); }
 function clearAllFilters(){
-  ['fl-from','fl-to','fl-region','fl-unitsts','fl-sceng'].forEach(id=>document.getElementById(id).value='');
+  ['fl-from','fl-to','fl-region','fl-unitsts','fl-sceng','fl-eng'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.value = '';
+  });
   document.getElementById('tbl-search').value='';
+  filterByCard('all');
+}
+
+let _activeCardFilter = 'all';
+function filterByCard(type) {
+  _activeCardFilter = type;
+  document.querySelectorAll('.stats-row .stat-card').forEach(c => c.classList.remove('card-active'));
+  const idx = {all:0,normal:1,warning:2,critical:3}[type];
+  if(idx !== undefined) {
+    const cards = document.querySelectorAll('.stats-row .stat-card');
+    if(cards[idx]) cards[idx].classList.add('card-active');
+  }
   applyFilters();
+  const card = document.querySelector('.table-card');
+  if(card) window.scrollTo({top: card.offsetTop - 10, behavior:'smooth'});
 }
 
 function applyFilters(){
-  const q     = document.getElementById('tbl-search').value.trim().toLowerCase();
-  const reg   = document.getElementById('fl-region').value;
-  const uts   = document.getElementById('fl-unitsts').value;
-  const sceng = document.getElementById('fl-sceng').value;
-  const from  = document.getElementById('fl-from').value;
-  const to    = document.getElementById('fl-to').value;
+  const q        = document.getElementById('tbl-search').value.trim().toLowerCase();
+  const reg      = document.getElementById('fl-region').value;
+  const uts      = document.getElementById('fl-unitsts').value;
+  const sceng    = document.getElementById('fl-sceng').value;
+  const fieldeng = (document.getElementById('fl-eng')||{}).value;
+  const from     = document.getElementById('fl-from').value;
+  const to       = document.getElementById('fl-to').value;
   filtered = UR_DATA.filter(d=>{
+    if(_activeCardFilter==='normal' && !(d.pdays<7)) return false;
+    if(_activeCardFilter==='warning' && !(d.pdays>=7&&d.pdays<=15)) return false;
+    if(_activeCardFilter==='critical' && !(d.pdays>15)) return false;
     const edate = (d.entryDate||'').slice(0,10);
-    return (!q    || Object.values(d).some(v=>String(v||'').toLowerCase().includes(q))) &&
-           (!reg   || d.reg===reg) &&
-           (!uts   || d.unitSts===uts) &&
-           (!sceng || d.scEng===sceng) &&
-           (!from  || edate>=from) &&
-           (!to    || edate<=to);
+    const engVal = d.eng || d.engineer || d.engineerName || d.fieldEngineer || '';
+    return (!q        || Object.values(d).some(v=>String(v||'').toLowerCase().includes(q))) &&
+           (!reg       || d.reg===reg || d.region===reg || d.branch===reg) &&
+           (!uts       || d.unitSts===uts || d.unitStatus===uts) &&
+           (!sceng     || d.scEng===sceng) &&
+           (!fieldeng  || engVal===fieldeng) &&
+           (!from      || edate>=from) &&
+           (!to        || edate<=to);
   });
   sortArr(); currentPage=1; renderTable();
 }
@@ -757,6 +805,13 @@ function sortArr(){
   });
 }
 
+function renderRepairStateButton(id,isSent,isCompleted,titlePrefix='RT UR'){
+  const stateClass=isCompleted?'repair-complete':isSent?'repair-sent':'repair-pending';
+  const stateLabel=isCompleted?'RC':isSent?'RS':'RP';
+  const stateTitle=isCompleted?'Repair completed':isSent?`Sent to ${titlePrefix}`:`Send to ${titlePrefix}`;
+  return `<button class="btn-xs repair-state ${stateClass}" onclick="openRepairModal('${id}')" title="${stateTitle}">${stateLabel}</button>`;
+}
+
 function renderTable(){
   const perPage = parseInt(document.getElementById('per-page').value)||10;
   const total   = filtered.length;
@@ -766,7 +821,7 @@ function renderTable(){
   (document.getElementById('count-pill')||{}).textContent = total+' entr'+(total===1?'y':'ies');
   const tbody = document.getElementById('ur-tbody');
   if(!total){
-    tbody.innerHTML=`<tr><td colspan="17"><div class="empty-st">
+    tbody.innerHTML=`<tr><td colspan="20"><div class="empty-st">
       <div class="ei">&#128196;</div>
       <div class="et">${UR_DATA.length?'No records match the filters':'No Under Repair records yet'}</div>
       <div class="es">${UR_DATA.length?'Try clearing the filters.':'Records appear here when a service is saved with REP Type = TO/ADV SO.'}</div>
@@ -774,36 +829,35 @@ function renderTable(){
   } else {
     tbody.innerHTML = slice.map((d,i)=>{
       const rid   = d._id||d.id;
-      const pdCls = d.pdays>30?'pdays-crit':d.pdays>15?'pdays-warn':'pdays-ok';
-      const isOwn = d.eng===EMP_NAME||d.scEng===EMP_NAME||(d.raEng&&d.raEng===EMP_NAME);
       const isCompleted= d.rturCompleted||d.rtfrnCompleted;
       const isSent= d.rturSent||d.rtfrnSent;
+      const branchVal = d.branch||d.reg||d.region||'-';
       return `<tr>
         <td class="mono" style="color:var(--muted);font-size:11px;">${(currentPage-1)*perPage+i+1}</td>
-        <td style="font-size:11px;color:var(--soft);">${fmtDate(d.entryDate)}</td>
-
-        <td><span class="chip">${esc(d.scReNo||'-')}</span></td>
-        <td style="font-size:12px;">${esc(d.scEng||'-')}</td>
-        <td class="mono">${esc(String(d.frnNo||'-'))}</td>
-        <td><span class="region-tag">${esc(d.reg||'-')}</span></td>
-        <td style="font-size:12px;${isOwn?'font-weight:700;color:var(--accent);':''}">${esc(d.eng||'-')}${isOwn?' <span style="font-size:9px;background:var(--accent3);color:var(--accent);padding:1px 5px;border-radius:5px;font-weight:700;">ME</span>':''}</td>
-        <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;font-size:12px;" title="${esc(d.custName||d.customer||'')}">${esc(d.custName||d.customer||'-')}</td>
-        <td style="font-weight:600;font-size:12px;">${esc(d.model||'-')}</td>
-        <td>${unitPill(d.unitSts)}</td>
-        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;font-size:11px;" title="${esc(d.defMod||'')}">${esc(d.defMod||'-')}</td>
-        <td><span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap;background:rgba(109,40,217,0.1);color:var(--purple);border:1px solid rgba(109,40,217,0.2);font-family:monospace;">${esc(d.defGir||'-')}</span></td>
-        <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--soft);" title="${esc(d.finalRemarks||'')}">${esc(d.finalRemarks||'-')}</td>
-        <td><span class="work-tag">${esc(d.urTypeWork||'UNDER REPAIR')}</span></td>
-        <td style="font-weight:600;">${d.pdays}</td>
-        <td>
-          <button class="btn-xs" onclick="openRepairModal('${rid}')" ${isCompleted?'style="color:var(--accent);border-color:rgba(0,104,181,0.3);" title="Repair completed"':isSent?'style="color:var(--green);border-color:rgba(4,120,87,0.3);" title="Sent to RT UR"':''}>${isCompleted?'RC':isSent?'RS':'&#128736; Repair'}</button>
-        </td>
         <td>
           <div style="display:flex;gap:4px;">
-            <button class="btn-xs upd" onclick="openUpdate('${rid}')" title="View">&#128065; View</button>
+            <button class="btn-xs update" onclick="openUpdate('${rid}')" title="Edit">&#9999;&#65039;</button>
             <button class="btn-xs del" onclick="deleteRecord('${rid}', this)" title="Delete">&#128465; Del</button>
           </div>
         </td>
+        <td style="font-size:11px;color:var(--soft);">${fmtDate(d.entryDate)}</td>
+        <td style="font-weight:600;color:var(--accent2);">${esc(d.scReNo||'-')}</td>
+        <td style="font-size:12px;">${esc(d.scEng||'-')}</td>
+        <td class="mono">${esc(String(d.frnNo||'-'))}</td>
+        <td><span class="gir-badge">${esc(d.defGir||'-')}</span></td>
+        <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;font-size:11px;" title="${esc(d.defMod||'')}">${esc(d.defMod||'-')}</td>
+        <td class="mono">${esc(d.unitSl||'-')}</td>
+        <td>${esc(d.partNo||'-')}</td>
+        <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;font-size:12px;" title="${esc(d.custName||d.customer||'')}">${esc(d.custName||d.customer||'-')}</td>
+        <td style="font-weight:600;font-size:12px;color:var(--accent2);">${esc(d.model||'-')}</td>
+        <td>${unitPill(d.unitSts)}</td>
+        <td style="font-size:12px;">${esc(d.eng||'-')}</td>
+        <td><span class="region-tag">${esc(branchVal)}</span></td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--soft);" title="${esc(d.bscon||'')}">${esc(d.bscon||'-')}</td>
+        <td style="font-weight:600;">${d.pdays}</td>
+        <td>${renderRepairStateButton(rid,isSent,isCompleted,'RT UR')}</td>
+        <td style="color:var(--muted);">${d.srEscalationQueuedAt?'<span class="btn-xs dr-queued" style="cursor:default;">DR</span>':'-'}</td>
+        <td style="color:var(--muted);">${d.toEscalationQueuedAt?'<span class="btn-xs to-queued" style="cursor:default;">TO</span>':'-'}</td>
       </tr>`;
     }).join('');
   }
@@ -977,11 +1031,11 @@ function renderPagination(pages){
 function getRange(c,t){if(t<=7)return Array.from({length:t},(_,i)=>i+1);if(c<=4)return[1,2,3,4,5,'-',t];if(c>=t-3)return[1,'-',t-4,t-3,t-2,t-1,t];return[1,'-',c-1,c,c+1,'-',t];}
 function gp(p){currentPage=p;renderTable();}
 function setTableLoading(){
-  document.getElementById('ur-tbody').innerHTML='<tr class="loading-row"><td colspan="17"><span class="spin"></span>Loading...</td></tr>';
+  document.getElementById('ur-tbody').innerHTML='<tr class="loading-row"><td colspan="20"><span class="spin"></span>Loading...</td></tr>';
   ['st-total','st-overdue','st-mine','st-avg'].forEach(id=>document.getElementById(id).textContent='-');
 }
 function setTableError(msg){
-  document.getElementById('ur-tbody').innerHTML=`<tr class="loading-row"><td colspan="17" style="color:var(--red);">&#9888; ${esc(msg)}</td></tr>`;
+  document.getElementById('ur-tbody').innerHTML=`<tr class="loading-row"><td colspan="20" style="color:var(--red);">&#9888; ${esc(msg)}</td></tr>`;
 }
 async function deleteRecord(id, btn){
   if(!confirm('Delete this under repair record? This cannot be undone.')) return;
